@@ -23,26 +23,30 @@ def fetch_zhuhai_playwright():
         page = browser.new_page()
         page.set_default_timeout(120000)
         page.goto(BASE + "/#/", wait_until="domcontentloaded")
-        page.wait_for_timeout(18000)
+        page.wait_for_timeout(15000)
 
-        # Force click inbound
-        for sel in ["text=入境珠海", "text=GO TO ZHUHAI"]:
-            try:
-                page.locator(sel).first.click(force=True, timeout=10000)
-                page.wait_for_timeout(10000)
-                break
-            except Exception:
-                continue
+        # Force switch to inbound using JS
+        page.evaluate("""
+            () => {
+                const els = Array.from(document.querySelectorAll('*'));
+                const inbound = els.find(el => el.textContent && el.textContent.includes('入境珠海') && el.children.length < 5);
+                if (inbound) inbound.click();
+            }
+        """)
+        page.wait_for_timeout(8000)
 
-        # Repeatedly try to load more
-        for _ in range(4):
-            try:
-                page.locator("text=查看更多").first.click(force=True, timeout=6000)
-                page.wait_for_timeout(5000)
-            except Exception:
-                pass
-            page.evaluate("window.scrollBy(0, 700)")
-            page.wait_for_timeout(2000)
+        # Force click 查看更多 via JS
+        page.evaluate("""
+            () => {
+                const els = Array.from(document.querySelectorAll('*'));
+                const more = els.find(el => el.textContent && el.textContent.trim() === '查看更多');
+                if (more) more.click();
+            }
+        """)
+        page.wait_for_timeout(8000)
+
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_timeout(3000)
 
         text = page.inner_text("body")
         level = "未知"
