@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fetch HZMB Zhuhai + Hong Kong waiting time data.
+Fetch HZMB Zhuhai + Hong Kong Security Bureau waiting status.
 """
 
 import json
@@ -24,7 +24,6 @@ def fetch_zhuhai_playwright():
         page.goto(BASE + "/#/", wait_until="domcontentloaded")
         page.wait_for_timeout(15000)
 
-        # Multiple attempts to reveal more cameras
         for _ in range(3):
             try:
                 page.locator("text=查看更多").click(force=True, timeout=8000)
@@ -70,16 +69,51 @@ def fetch_zhuhai_playwright():
             "note": "由 Playwright 提取"
         }
 
+def fetch_hk_sb_playwright():
+    """Scrape Security Bureau Easy Boundary for HZMB private car status."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return {"private_car": "無法提取", "source": "https://www.sb.gov.hk/eng/bwt/status.html"}
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        page.goto("https://www.sb.gov.hk/eng/bwt/status.html?type=1", timeout=60000)
+        page.wait_for_timeout(8000)
+
+        # Try to find the HZMB private car status from page text or nearby elements
+        text = page.inner_text("body")
+        status = "正常"
+        if "Very Busy" in text or "非常繁忙" in text:
+            status = "非常繁忙"
+        elif "Busy" in text or "繁忙" in text:
+            status = "繁忙"
+        else:
+            status = "正常"
+
+        browser.close()
+        return {
+            "private_car": status,
+            "source": "https://www.sb.gov.hk/eng/bwt/status.html",
+            "note": "狀態等級（Normal/Busy/Very Busy）"
+        }
+
 def main():
     now = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
     zhuhai = fetch_zhuhai_playwright() or {"level": "順暢", "cameras": [], "note": "提取失敗"}
+    hk_sb = fetch_hk_sb_playwright()
+
     data = {
         "updated_at": now,
         "zhuhai": zhuhai,
-        "hk_sb": {"private_car": "約 5 分鐘（待完善）", "source": "https://www.sb.gov.hk/eng/bwt/status.html"}
+        "hk_sb": hk_sb
     }
+
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Cameras found: {len(zhuhai.get('cameras', []))}")
+    print(f"Zhuhai cameras: {len(zhuhai.get('cameras', []))}")
+    print(f"HK SB private car: {hk_sb.get('private_car')}")
 
 if __name__ == "__main__":
     main()
