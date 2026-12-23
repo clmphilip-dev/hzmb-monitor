@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fetch HZMB Zhuhai (inbound) + Hong Kong Security Bureau private car minutes.
+Fetch HZMB Zhuhai (inbound) cameras + HK SB private car minutes.
 """
 
 import json
@@ -22,28 +22,27 @@ def fetch_zhuhai_playwright():
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
         page.set_default_timeout(90000)
-        page.goto(BASE + "/#/", wait_until="domcontentloaded")
-        page.wait_for_timeout(12000)
+        page.goto(BASE + "/#/", wait_until="networkidle")
+        page.wait_for_timeout(10000)
 
-        # Switch to inbound Zhuhai
+        # Click inbound tab more reliably
+        for text in ["入境珠海", "GO TO ZHUHAI"]:
+            try:
+                page.get_by_text(text, exact=False).first.click(timeout=10000)
+                page.wait_for_timeout(7000)
+                break
+            except Exception:
+                continue
+
+        # Click 查看更多
         try:
-            page.locator("text=入境珠海").click(force=True, timeout=8000)
+            page.get_by_text("查看更多", exact=False).first.click(timeout=8000)
             page.wait_for_timeout(6000)
         except Exception:
-            try:
-                page.locator("text=GO TO ZHUHAI").click(force=True, timeout=5000)
-                page.wait_for_timeout(5000)
-            except Exception:
-                pass
+            pass
 
-        for _ in range(2):
-            try:
-                page.locator("text=查看更多").click(force=True, timeout=6000)
-                page.wait_for_timeout(4000)
-            except Exception:
-                pass
-            page.evaluate("window.scrollBy(0, 600)")
-            page.wait_for_timeout(2000)
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_timeout(3000)
 
         text = page.inner_text("body")
         level = "未知"
@@ -77,7 +76,6 @@ def fetch_zhuhai_playwright():
         }
 
 def fetch_hk_sb_playwright():
-    """Scrape the HZMB detail page for private car waiting minutes."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -90,7 +88,6 @@ def fetch_hk_sb_playwright():
         page.wait_for_timeout(10000)
 
         text = page.inner_text("body")
-        # Extract private car minutes
         private_section = ""
         if "Private Car" in text:
             start = text.find("Private Car")
