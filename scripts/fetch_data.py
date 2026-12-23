@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fetch HZMB Zhuhai + Hong Kong Security Bureau waiting status.
+Fetch HZMB Zhuhai (inbound) + Hong Kong Security Bureau status.
 """
 
 import json
@@ -22,20 +22,27 @@ def fetch_zhuhai_playwright():
         page = browser.new_page()
         page.set_default_timeout(90000)
         page.goto(BASE + "/#/", wait_until="domcontentloaded")
-        page.wait_for_timeout(15000)
+        page.wait_for_timeout(12000)
 
-        for _ in range(3):
+        # Switch to inbound Zhuhai tab
+        try:
+            page.locator("text=入境珠海").click(force=True, timeout=8000)
+            page.wait_for_timeout(6000)
+        except Exception:
             try:
-                page.locator("text=查看更多").click(force=True, timeout=8000)
+                page.locator("text=GO TO ZHUHAI").click(force=True, timeout=5000)
                 page.wait_for_timeout(5000)
             except Exception:
                 pass
+
+        # Load more cameras
+        for _ in range(2):
             try:
-                page.locator("text=口岸实时画面").click(force=True, timeout=5000)
+                page.locator("text=查看更多").click(force=True, timeout=6000)
                 page.wait_for_timeout(4000)
             except Exception:
                 pass
-            page.evaluate("window.scrollBy(0, 800)")
+            page.evaluate("window.scrollBy(0, 600)")
             page.wait_for_timeout(2000)
 
         text = page.inner_text("body")
@@ -60,17 +67,16 @@ def fetch_zhuhai_playwright():
                 continue
             seen.add(full)
             cid = src.split("cid=")[1].split("&")[0] if "cid=" in src else ""
-            cameras.append({"url": full, "cid": cid})
+            cameras.append({"url": full, "cid": cid, "direction": "入境珠海"})
 
         browser.close()
         return {
             "level": level,
-            "cameras": cameras[:10],
-            "note": "由 Playwright 提取"
+            "cameras": cameras[:8],
+            "note": "入境珠海方向快拍"
         }
 
 def fetch_hk_sb_playwright():
-    """Scrape Security Bureau Easy Boundary for HZMB private car status."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -82,7 +88,6 @@ def fetch_hk_sb_playwright():
         page.goto("https://www.sb.gov.hk/eng/bwt/status.html?type=1", timeout=60000)
         page.wait_for_timeout(8000)
 
-        # Try to find the HZMB private car status from page text or nearby elements
         text = page.inner_text("body")
         status = "正常"
         if "Very Busy" in text or "非常繁忙" in text:
@@ -96,7 +101,7 @@ def fetch_hk_sb_playwright():
         return {
             "private_car": status,
             "source": "https://www.sb.gov.hk/eng/bwt/status.html",
-            "note": "狀態等級（Normal/Busy/Very Busy）"
+            "note": "狀態等級"
         }
 
 def main():
@@ -112,8 +117,8 @@ def main():
     }
 
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Zhuhai cameras: {len(zhuhai.get('cameras', []))}")
-    print(f"HK SB private car: {hk_sb.get('private_car')}")
+    print(f"Inbound cameras: {len(zhuhai.get('cameras', []))}")
+    print(f"HK SB: {hk_sb.get('private_car')}")
 
 if __name__ == "__main__":
     main()
