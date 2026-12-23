@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-23 17:25:55",
+  "updated_at": "2026-12-23 17:43:26",
   "zhuhai": {
     "level": "順暢",
     "cameras": [
       {
-        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=c59c5601-e5ac-11ed-9601-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dc59c5601-e5ac-11ed-9601-0242ac140004%26routeId%3D2%26timestamp%3D1798046760%26token%3D99acdb44d4a632b68ae2bd363835626f",
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=c59c5601-e5ac-11ed-9601-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dc59c5601-e5ac-11ed-9601-0242ac140004%26routeId%3D2%26timestamp%3D1798047813%26token%3De31179ca491c949fa05a07056037f3b6",
         "cid": "c59c5601-e5ac-11ed-9601-0242ac140004",
         "direction": "入境珠海"
       }
