@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-23 17:13:42",
+  "updated_at": "2026-12-23 17:18:32",
   "zhuhai": {
     "level": "順暢",
     "cameras": [
       {
-        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=c59c5601-e5ac-11ed-9601-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dc59c5601-e5ac-11ed-9601-0242ac140004%26routeId%3D2%26timestamp%3D1798046027%26token%3D8e3f0aae3e5ee3f584d1dcb0dd2d8c1f",
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=c59c5601-e5ac-11ed-9601-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dc59c5601-e5ac-11ed-9601-0242ac140004%26routeId%3D2%26timestamp%3D1798046317%26token%3D43b46b8d1d7a3d1d0197a82bda0a6fd3",
         "cid": "c59c5601-e5ac-11ed-9601-0242ac140004",
         "direction": "入境珠海"
       }
@@ -12,8 +12,10 @@
     "note": "入境珠海方向快拍"
   },
   "hk_sb": {
-    "private_car": "非常繁忙",
-    "source": "https://www.sb.gov.hk/eng/bwt/status.html",
-    "note": "狀態等級"
+    "private_car": "廣場內 5 分鐘 / 廣場外 5 分鐘",
+    "inside_min": "5",
+    "outside_min": "5",
+    "source": "https://www.sb.gov.hk/eng/bwt/detail.html?cp=hzm&type=",
+    "note": "出境車輛通關廣場"
   }
 }
