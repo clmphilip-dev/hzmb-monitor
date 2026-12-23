@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fetch HZMB Zhuhai (inbound) cameras + HK SB private car minutes.
+Fetch HZMB Zhuhai inbound cameras + HK SB private car minutes.
 """
 
 import json
@@ -21,29 +21,28 @@ def fetch_zhuhai_playwright():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
-        page.set_default_timeout(90000)
-        # Use domcontentloaded to avoid networkidle timeout
+        page.set_default_timeout(120000)
         page.goto(BASE + "/#/", wait_until="domcontentloaded")
-        page.wait_for_timeout(15000)
+        page.wait_for_timeout(18000)
 
-        # Click inbound tab
-        for text in ["入境珠海", "GO TO ZHUHAI"]:
+        # Force click inbound
+        for sel in ["text=入境珠海", "text=GO TO ZHUHAI"]:
             try:
-                page.get_by_text(text, exact=False).first.click(timeout=10000)
-                page.wait_for_timeout(8000)
+                page.locator(sel).first.click(force=True, timeout=10000)
+                page.wait_for_timeout(10000)
                 break
             except Exception:
                 continue
 
-        # Click 查看更多
-        try:
-            page.get_by_text("查看更多", exact=False).first.click(timeout=8000)
-            page.wait_for_timeout(6000)
-        except Exception:
-            pass
-
-        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-        page.wait_for_timeout(3000)
+        # Repeatedly try to load more
+        for _ in range(4):
+            try:
+                page.locator("text=查看更多").first.click(force=True, timeout=6000)
+                page.wait_for_timeout(5000)
+            except Exception:
+                pass
+            page.evaluate("window.scrollBy(0, 700)")
+            page.wait_for_timeout(2000)
 
         text = page.inner_text("body")
         level = "未知"
@@ -89,13 +88,9 @@ def fetch_hk_sb_playwright():
         page.wait_for_timeout(10000)
 
         text = page.inner_text("body")
-        private_section = ""
-        if "Private Car" in text:
-            start = text.find("Private Car")
-            private_section = text[start:start+600]
-
+        private_section = text[text.find("Private Car"):text.find("Private Car")+600] if "Private Car" in text else ""
         minutes = re.findall(r"(\d+)\s*minute", private_section, re.I)
-        inside = minutes[0] if len(minutes) > 0 else "?"
+        inside = minutes[0] if minutes else "?"
         outside = minutes[1] if len(minutes) > 1 else inside
 
         browser.close()
@@ -109,19 +104,13 @@ def fetch_hk_sb_playwright():
 
 def main():
     now = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M:%S")
-
     zhuhai = fetch_zhuhai_playwright() or {"level": "順暢", "cameras": [], "note": "提取失敗"}
     hk_sb = fetch_hk_sb_playwright()
 
-    data = {
-        "updated_at": now,
-        "zhuhai": zhuhai,
-        "hk_sb": hk_sb
-    }
-
+    data = {"updated_at": now, "zhuhai": zhuhai, "hk_sb": hk_sb}
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Inbound cameras: {len(zhuhai.get('cameras', []))}")
-    print(f"HK Private Car: {hk_sb.get('private_car')}")
+    print(f"Cameras: {len(zhuhai.get('cameras', []))}")
+    print(f"HK: {hk_sb.get('private_car')}")
 
 if __name__ == "__main__":
     main()
