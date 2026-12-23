@@ -1,10 +1,10 @@
 {
-  "updated_at": "2026-12-23 16:06:39",
+  "updated_at": "2026-12-23 16:15:01",
   "zhuhai": {
     "level": "順暢",
     "cameras": [
       {
-        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1421b89f-55ca-11ee-b89f-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3D1421b89f-55ca-11ee-b89f-0242ac140004%26routeId%3D1%26timestamp%3D1798042005%26token%3Da4ffd41f96678211038f9a0937de9b38",
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1421b89f-55ca-11ee-b89f-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3D1421b89f-55ca-11ee-b89f-0242ac140004%26routeId%3D1%26timestamp%3D1798042507%26token%3D8e45b2ab6c5a523542e8bc38581d8c67",
         "cid": "1421b89f-55ca-11ee-b89f-0242ac140004"
       }
     ],
