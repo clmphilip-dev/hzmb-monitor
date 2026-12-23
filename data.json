@@ -1,14 +1,17 @@
 {
-  "updated_at": "2026-12-23 23:10:00",
+  "updated_at": "2026-12-23 15:25:48",
   "zhuhai": {
     "level": "順暢",
-    "queue_m": null,
-    "wait_min": null,
-    "note": "初始資料，待 Actions 更新",
-    "cameras": []
+    "cameras": [
+      {
+        "url": "https://traffic-info.gzazhka.com:5015./action/imageResize?cid=1421b89f-55ca-11ee-b89f-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3D1421b89f-55ca-11ee-b89f-0242ac140004%26routeId%3D1%26timestamp%3D1798039554%26token%3D41e852ba1661ebedc8abf63b7bc60bbd",
+        "cid": "1421b89f-55ca-11ee-b89f-0242ac140004"
+      }
+    ],
+    "note": "由 Playwright 從官方頁面提取"
   },
   "hk_sb": {
-    "private_car": "約 5 分鐘（範例）",
+    "private_car": "約 5 分鐘（待完善解析）",
     "source": "https://www.sb.gov.hk/eng/bwt/status.html"
   }
 }
