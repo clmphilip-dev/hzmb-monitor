@@ -22,14 +22,15 @@ def fetch_zhuhai_playwright():
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
         page.set_default_timeout(90000)
-        page.goto(BASE + "/#/", wait_until="networkidle")
-        page.wait_for_timeout(10000)
+        # Use domcontentloaded to avoid networkidle timeout
+        page.goto(BASE + "/#/", wait_until="domcontentloaded")
+        page.wait_for_timeout(15000)
 
-        # Click inbound tab more reliably
+        # Click inbound tab
         for text in ["入境珠海", "GO TO ZHUHAI"]:
             try:
                 page.get_by_text(text, exact=False).first.click(timeout=10000)
-                page.wait_for_timeout(7000)
+                page.wait_for_timeout(8000)
                 break
             except Exception:
                 continue
