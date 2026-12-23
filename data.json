@@ -1,17 +1,33 @@
 {
-  "updated_at": "2026-12-23 16:15:01",
+  "updated_at": "2026-12-23 16:40:29",
   "zhuhai": {
     "level": "順暢",
     "cameras": [
       {
-        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1421b89f-55ca-11ee-b89f-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3D1421b89f-55ca-11ee-b89f-0242ac140004%26routeId%3D1%26timestamp%3D1798042507%26token%3D8e45b2ab6c5a523542e8bc38581d8c67",
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1421b89f-55ca-11ee-b89f-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3D1421b89f-55ca-11ee-b89f-0242ac140004%26routeId%3D1%26timestamp%3D1798044034%26token%3Dfe7b55eebb4667ca75c62575c41daa8e",
         "cid": "1421b89f-55ca-11ee-b89f-0242ac140004"
+      },
+      {
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=9eb7c23d-a1f1-11f1-823d-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3D9eb7c23d-a1f1-11f1-823d-0242ac140004%26routeId%3D1%26timestamp%3D1798044034%26token%3Dd1b04b9a528caf368ac12c7502c8cec6",
+        "cid": "9eb7c23d-a1f1-11f1-823d-0242ac140004"
+      },
+      {
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=a21dc752-55c9-11ee-8752-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Da21dc752-55c9-11ee-8752-0242ac140004%26routeId%3D1%26timestamp%3D1798044034%26token%3Da2039122c14006aa7b6cf3771f5c39f9",
+        "cid": "a21dc752-55c9-11ee-8752-0242ac140004"
+      },
+      {
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=ea7c4608-590d-11ee-8608-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dea7c4608-590d-11ee-8608-0242ac140004%26routeId%3D1%26timestamp%3D1798044034%26token%3D62842960ce64f0bea6ee775b81d39564",
+        "cid": "ea7c4608-590d-11ee-8608-0242ac140004"
+      },
+      {
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1d221a96-bb61-11ee-9a96-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3D1d221a96-bb61-11ee-9a96-0242ac140004%26routeId%3D1%26timestamp%3D1798044034%26token%3D37fae47141aaeb50bba92c1089e3cf6c",
+        "cid": "1d221a96-bb61-11ee-9a96-0242ac140004"
       }
     ],
-    "note": "由 Playwright 從官方頁面提取"
+    "note": "由 Playwright 提取"
   },
   "hk_sb": {
-    "private_car": "約 5 分鐘（待完善解析）",
+    "private_car": "約 5 分鐘（待完善）",
     "source": "https://www.sb.gov.hk/eng/bwt/status.html"
   }
 }
