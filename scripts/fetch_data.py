@@ -1,31 +1,38 @@
 #!/usr/bin/env python3
 """
 Fetch HZMB Zhuhai + Hong Kong waiting time data.
-Uses Playwright for Zhuhai page (recommended for reliability).
+Uses Playwright for Zhuhai page.
 """
 
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urljoin
 
 OUTPUT = Path("data.json")
+BASE = "https://traffic-info.gzazhka.com:5015"
 
 def fetch_zhuhai_playwright():
-    """
-    Load the official Zhuhai page with Playwright and extract status + camera URLs.
-    Requires: pip install playwright && playwright install chromium
-    """
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        print("Playwright not installed. Skipping Zhuhai detailed fetch.")
+        print("Playwright not installed.")
         return None
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
-        page.goto("https://traffic-info.gzazhka.com:5015/#/", timeout=60000)
-        page.wait_for_timeout(12000)
+        page.goto(BASE + "/#/", timeout=90000)
+        page.wait_for_timeout(10000)
+
+        # Try to click "查看更多" to load more cameras
+        try:
+            more_btn = page.get_by_text("查看更多").first
+            if more_btn.is_visible():
+                more_btn.click()
+                page.wait_for_timeout(8000)
+        except Exception:
+            pass
 
         text = page.inner_text("body")
         level = "未知"
@@ -36,22 +43,29 @@ def fetch_zhuhai_playwright():
         elif "高峰" in text:
             level = "高峰"
 
+        # Extract cameras with clean URLs
         imgs = page.query_selector_all("img")
         cameras = []
+        seen = set()
         for img in imgs:
             src = img.get_attribute("src") or ""
-            if "imageResize" in src and "cid=" in src:
-                full_url = src if src.startswith("http") else f"https://traffic-info.gzazhka.com:5015{src}"
-                cameras.append({
-                    "url": full_url,
-                    "cid": src.split("cid=")[1].split("&")[0] if "cid=" in src else ""
-                })
+            if "imageResize" not in src or "cid=" not in src:
+                continue
+            # Clean relative URL
+            if src.startswith("./"):
+                src = src[1:]
+            full_url = urljoin(BASE + "/", src)
+            cid = src.split("cid=")[1].split("&")[0] if "cid=" in src else ""
+            if full_url in seen:
+                continue
+            seen.add(full_url)
+            cameras.append({"url": full_url, "cid": cid})
 
         browser.close()
 
         return {
             "level": level,
-            "cameras": cameras[:6],
+            "cameras": cameras[:8],
             "note": "由 Playwright 從官方頁面提取"
         }
 
@@ -68,7 +82,7 @@ def main():
         "level": "順暢",
         "queue_m": None,
         "wait_min": None,
-        "note": "Playwright 未安裝或提取失敗",
+        "note": "提取失敗",
         "cameras": []
     }
 
@@ -80,7 +94,7 @@ def main():
 
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Wrote {OUTPUT} at {now}")
-    print(f"Zhuhai level: {zhuhai.get('level')}, cameras: {len(zhuhai.get('cameras', []))}")
+    print(f"Level: {zhuhai.get('level')}, cameras found: {len(zhuhai.get('cameras', []))}")
 
 if __name__ == "__main__":
     main()
