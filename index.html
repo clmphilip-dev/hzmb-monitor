@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>港珠澳口岸即時監察</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --text: #f0f6fc;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --red: #f85149;
+    --border: #30363d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 12px;
+  }
+  header {
+    text-align: center;
+    padding: 16px;
+    background: #161b22;
+    border-radius: 14px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.45rem; }
+  .meta { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+  .grid {
+    display: grid;
+    gap: 14px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  @media (min-width: 720px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+    .full { grid-column: 1 / -1; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .card h2 {
+    margin: 0 0 8px;
+    font-size: 1.05rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: #238636;
+    color: white;
+  }
+  .badge.busy { background: #d29922; }
+  .badge.heavy { background: #f85149; }
+  .cctv-wrap {
+    background: #000;
+    border-radius: 8px;
+    padding: 6px;
+    margin: 8px 0;
+    text-align: center;
+  }
+  .cctv-img { max-width: 100%; height: auto; border-radius: 4px; }
+  .label { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  .stat { font-size: 1.15rem; font-weight: 600; margin: 6px 0; }
+  footer {
+    text-align: center;
+    margin-top: 24px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>港珠澳口岸即時監察</h1>
+    <div class="meta">最後更新：<span id="updated">載入中...</span></div>
+  </header>
+
+  <div class="grid" id="content">
+    <div class="card full">載入資料中...</div>
+  </div>
+
+  <footer>
+    資料來源：珠海口岸官方服務 · 香港保安局 Easy Boundary · 運輸署開放數據<br>
+    由 GitHub Actions 自動更新
+  </footer>
+
+  <script>
+    async function loadData() {
+      try {
+        const res = await fetch('data.json?t=' + Date.now());
+        const data = await res.json();
+        render(data);
+      } catch (e) {
+        document.getElementById('content').innerHTML = '<div class="card full">無法載入資料，請稍後再試</div>';
+      }
+    }
+
+    function render(data) {
+      document.getElementById('updated').textContent = data.updated_at || '--';
+
+      let html = '';
+
+      html += `
+        <div class="card">
+          <h2>珠海口岸 <span class="badge ${data.zhuhai?.level === '順暢' ? '' : 'busy'}">${data.zhuhai?.level || '未知'}</span></h2>
+          <div class="stat">${data.zhuhai?.queue_m ? '排隊約 ' + data.zhuhai.queue_m + ' 米' : ''}</div>
+          <div class="stat">${data.zhuhai?.wait_min ? '候檢約 ' + data.zhuhai.wait_min + ' 分鐘' : ''}</div>
+          <div class="label">${data.zhuhai?.note || ''}</div>
+        </div>
+        <div class="card">
+          <h2>香港口岸（保安局）</h2>
+          <div class="stat">${data.hk_sb?.private_car || '查詢中'}</div>
+          <div class="label">私家車輪候時間（Easy Boundary）</div>
+        </div>
+      `;
+
+      if (data.zhuhai?.cameras?.length) {
+        html += '<div class="card full"><h2>珠海口岸車道快拍</h2><div class="grid" style="grid-template-columns:1fr 1fr;gap:10px;">';
+        data.zhuhai.cameras.forEach(cam => {
+          html += `
+            <div>
+              <div class="cctv-wrap">
+                <img class="cctv-img" src="${cam.url}" alt="${cam.name || ''}" onerror="this.style.opacity=0.3">
+              </div>
+              <div class="label">${cam.name || cam.cid || ''}</div>
+            </div>`;
+        });
+        html += '</div></div>';
+      }
+
+      html += `
+        <div class="card">
+          <h2>香港出境 NL184F</h2>
+          <div class="cctv-wrap"><img class="cctv-img" src="https://tdcctv.data.one.gov.hk/NL184F.JPG?t=${Date.now()}"></div>
+          <div class="label">出境私家車通關廣場</div>
+        </div>
+        <div class="card">
+          <h2>香港入境 NL131F</h2>
+          <div class="cctv-wrap"><img class="cctv-img" src="https://tdcctv.data.one.gov.hk/NL131F.JPG?t=${Date.now()}"></div>
+          <div class="label">入境私家車通關廣場</div>
+        </div>
+        <div class="card full">
+          <h2>香港順朗路 NL206F</h2>
+          <div class="cctv-wrap"><img class="cctv-img" src="https://tdcctv.data.one.gov.hk/NL206F.JPG?t=${Date.now()}"></div>
+          <div class="label">順朗路近港珠澳大橋連接路</div>
+        </div>
+      `;
+
+      document.getElementById('content').innerHTML = html;
+    }
+
+    loadData();
+    setInterval(loadData, 120000);
+  </script>
+</body>
+</html>
