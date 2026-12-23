@@ -1,0 +1,14 @@
+{
+  "updated_at": "2026-12-23 23:10:00",
+  "zhuhai": {
+    "level": "順暢",
+    "queue_m": null,
+    "wait_min": null,
+    "note": "初始資料，待 Actions 更新",
+    "cameras": []
+  },
+  "hk_sb": {
+    "private_car": "約 5 分鐘（範例）",
+    "source": "https://www.sb.gov.hk/eng/bwt/status.html"
+  }
+}
