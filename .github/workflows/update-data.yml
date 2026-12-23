@@ -2,9 +2,8 @@ name: Update HZMB Data
 
 on:
   schedule:
-    # Run every 10 minutes
-    - cron: '*/10 * * * *'
-  workflow_dispatch:  # allow manual trigger
+    - cron: '*/15 * * * *'   # every 15 minutes
+  workflow_dispatch:
 
 jobs:
   update:
@@ -23,7 +22,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install requests beautifulsoup4
+          pip install requests beautifulsoup4 playwright
+          playwright install chromium
 
       - name: Fetch latest data
         run: python scripts/fetch_data.py
