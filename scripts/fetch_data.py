@@ -23,16 +23,23 @@ def fetch_zhuhai_playwright():
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
         page.goto(BASE + "/#/", timeout=90000)
-        page.wait_for_timeout(10000)
+        page.wait_for_timeout(12000)
 
-        # Try to click "查看更多" to load more cameras
-        try:
-            more_btn = page.get_by_text("查看更多").first
-            if more_btn.is_visible():
-                more_btn.click()
-                page.wait_for_timeout(8000)
-        except Exception:
-            pass
+        # Scroll and try to load more cameras
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_timeout(3000)
+
+        # Click "查看更多" multiple ways
+        for selector in ["text=查看更多", "text=口岸实时画面"]:
+            try:
+                page.locator(selector).first.click(timeout=5000)
+                page.wait_for_timeout(6000)
+            except Exception:
+                pass
+
+        # Extra scroll after click
+        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        page.wait_for_timeout(4000)
 
         text = page.inner_text("body")
         level = "未知"
@@ -43,7 +50,7 @@ def fetch_zhuhai_playwright():
         elif "高峰" in text:
             level = "高峰"
 
-        # Extract cameras with clean URLs
+        # Extract all imageResize cameras
         imgs = page.query_selector_all("img")
         cameras = []
         seen = set()
@@ -51,11 +58,12 @@ def fetch_zhuhai_playwright():
             src = img.get_attribute("src") or ""
             if "imageResize" not in src or "cid=" not in src:
                 continue
-            # Clean relative URL
             if src.startswith("./"):
                 src = src[1:]
             full_url = urljoin(BASE + "/", src)
-            cid = src.split("cid=")[1].split("&")[0] if "cid=" in src else ""
+            cid = ""
+            if "cid=" in src:
+                cid = src.split("cid=")[1].split("&")[0]
             if full_url in seen:
                 continue
             seen.add(full_url)
@@ -65,7 +73,7 @@ def fetch_zhuhai_playwright():
 
         return {
             "level": level,
-            "cameras": cameras[:8],
+            "cameras": cameras[:10],
             "note": "由 Playwright 從官方頁面提取"
         }
 
@@ -80,8 +88,6 @@ def main():
 
     zhuhai = fetch_zhuhai_playwright() or {
         "level": "順暢",
-        "queue_m": None,
-        "wait_min": None,
         "note": "提取失敗",
         "cameras": []
     }
