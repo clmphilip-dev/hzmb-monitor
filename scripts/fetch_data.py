@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-Fetch HZMB Zhuhai (inbound) + Hong Kong Security Bureau status.
+Fetch HZMB Zhuhai (inbound) + Hong Kong Security Bureau private car minutes.
 """
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin
@@ -24,7 +25,7 @@ def fetch_zhuhai_playwright():
         page.goto(BASE + "/#/", wait_until="domcontentloaded")
         page.wait_for_timeout(12000)
 
-        # Switch to inbound Zhuhai tab
+        # Switch to inbound Zhuhai
         try:
             page.locator("text=入境珠海").click(force=True, timeout=8000)
             page.wait_for_timeout(6000)
@@ -35,7 +36,6 @@ def fetch_zhuhai_playwright():
             except Exception:
                 pass
 
-        # Load more cameras
         for _ in range(2):
             try:
                 page.locator("text=查看更多").click(force=True, timeout=6000)
@@ -77,31 +77,36 @@ def fetch_zhuhai_playwright():
         }
 
 def fetch_hk_sb_playwright():
+    """Scrape the HZMB detail page for private car waiting minutes."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        return {"private_car": "無法提取", "source": "https://www.sb.gov.hk/eng/bwt/status.html"}
+        return {"private_car": "無法提取"}
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
-        page.goto("https://www.sb.gov.hk/eng/bwt/status.html?type=1", timeout=60000)
-        page.wait_for_timeout(8000)
+        page.goto("https://www.sb.gov.hk/eng/bwt/detail.html?cp=hzm&type=", timeout=60000)
+        page.wait_for_timeout(10000)
 
         text = page.inner_text("body")
-        status = "正常"
-        if "Very Busy" in text or "非常繁忙" in text:
-            status = "非常繁忙"
-        elif "Busy" in text or "繁忙" in text:
-            status = "繁忙"
-        else:
-            status = "正常"
+        # Extract private car minutes
+        private_section = ""
+        if "Private Car" in text:
+            start = text.find("Private Car")
+            private_section = text[start:start+600]
+
+        minutes = re.findall(r"(\d+)\s*minute", private_section, re.I)
+        inside = minutes[0] if len(minutes) > 0 else "?"
+        outside = minutes[1] if len(minutes) > 1 else inside
 
         browser.close()
         return {
-            "private_car": status,
-            "source": "https://www.sb.gov.hk/eng/bwt/status.html",
-            "note": "狀態等級"
+            "private_car": f"廣場內 {inside} 分鐘 / 廣場外 {outside} 分鐘",
+            "inside_min": inside,
+            "outside_min": outside,
+            "source": "https://www.sb.gov.hk/eng/bwt/detail.html?cp=hzm&type=",
+            "note": "出境車輛通關廣場"
         }
 
 def main():
@@ -118,7 +123,7 @@ def main():
 
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Inbound cameras: {len(zhuhai.get('cameras', []))}")
-    print(f"HK SB: {hk_sb.get('private_car')}")
+    print(f"HK Private Car: {hk_sb.get('private_car')}")
 
 if __name__ == "__main__":
     main()
