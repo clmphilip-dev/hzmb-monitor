@@ -1,0 +1,12 @@
+{
+  "name": "hzmb-telegram-bot",
+  "version": "1.0.0",
+  "description": "Instant-reply Telegram webhook bot for HZMB border & Qingyuan route monitor",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
