@@ -1,36 +1,267 @@
 {
-  "updated_at": "2026-12-24 01:23:21",
+  "updated_at": "2026-12-24 09:45:49",
+  "updated_iso": "2026-12-24T09:45:49+08:00",
+  "updated_ts": 1798076749,
+  "timezone": "Asia/Hong_Kong (UTC+8)",
   "zhuhai": {
-    "level": "順暢",
-    "cameras": [
-      {
-        "url": "images/zhuhai_1.jpg",
-        "local": true,
-        "direction": "入境珠海"
-      },
-      {
-        "url": "images/zhuhai_2.jpg",
-        "local": true,
-        "direction": "入境珠海"
-      },
-      {
-        "url": "images/zhuhai_3.jpg",
-        "local": true,
-        "direction": "入境珠海"
-      },
-      {
-        "url": "images/zhuhai_4.jpg",
-        "local": true,
-        "direction": "入境珠海"
-      }
-    ],
-    "note": "入境珠海方向快拍（已下載 4 張）"
+    "source": "https://traffic-info.gzazhka.com:5015/#/",
+    "inbound": {
+      "route_name": "入境珠海小車道",
+      "state": 4,
+      "level": "輕微繁忙",
+      "severity": "moderate",
+      "queue_m": "約150",
+      "wait_min": "約10",
+      "summary": "排隊約 150 米，候檢約 10 分鐘",
+      "cameras": [
+        {
+          "cid": "ca30a2f7-e5ac-11ed-a2f7-0242ac140004",
+          "name": "入境查驗車道入口 2",
+          "raw_name": "入境小车道-入境查验车道入口2路段",
+          "distance_m": 150,
+          "distance_label": "距查車點約 150 米",
+          "zone_level": "yellow",
+          "is_congested": true,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=ca30a2f7-e5ac-11ed-a2f7-0242ac140004",
+          "fallback_url": "images/zhuhai_in_1.jpg"
+        },
+        {
+          "cid": "c59c5601-e5ac-11ed-9601-0242ac140004",
+          "name": "入境查驗車道入口（主鏡頭）",
+          "raw_name": "入境小车道-入境查验车道入口路段",
+          "distance_m": null,
+          "distance_label": null,
+          "zone_level": "yellow",
+          "is_congested": false,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=c59c5601-e5ac-11ed-9601-0242ac140004",
+          "fallback_url": "images/zhuhai_in_2.jpg"
+        },
+        {
+          "cid": "1a1d3d35-55ca-11ee-bd35-0242ac140004",
+          "name": "收費廣場前路段",
+          "raw_name": "入境小车道-收费广场前路段",
+          "distance_m": 300,
+          "distance_label": "距查車點約 300 米",
+          "zone_level": "orange",
+          "is_congested": false,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1a1d3d35-55ca-11ee-bd35-0242ac140004",
+          "fallback_url": "images/zhuhai_in_3.jpg"
+        },
+        {
+          "cid": "d1c6d501-5439-11ee-9501-0242ac140004",
+          "name": "收費廣場路段",
+          "raw_name": "入境小车道-收费广场路段",
+          "distance_m": 500,
+          "distance_label": "距查車點約 500 米",
+          "zone_level": "red",
+          "is_congested": false,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=d1c6d501-5439-11ee-9501-0242ac140004",
+          "fallback_url": "images/zhuhai_in_4.jpg"
+        }
+      ]
+    },
+    "outbound": {
+      "route_name": "出境港澳小車道",
+      "state": 3,
+      "level": "順暢",
+      "severity": "normal",
+      "queue_m": null,
+      "wait_min": null,
+      "summary": "目前暢通，無明顯排隊",
+      "cameras": [
+        {
+          "cid": "1421b89f-55ca-11ee-b89f-0242ac140004",
+          "name": "藍色輻射板路段（主鏡頭）",
+          "raw_name": "出境小车道-蓝色辐射板路段",
+          "distance_m": null,
+          "distance_label": null,
+          "zone_level": "yellow",
+          "is_congested": false,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1421b89f-55ca-11ee-b89f-0242ac140004",
+          "fallback_url": "images/zhuhai_out_1.jpg"
+        },
+        {
+          "cid": "9eb7c23d-a1f1-11f1-823d-0242ac140004",
+          "name": "查驗區分流入口",
+          "raw_name": "出境小车道查验区分流入口路段",
+          "distance_m": 150,
+          "distance_label": "距查車點約 150 米",
+          "zone_level": "yellow",
+          "is_congested": false,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=9eb7c23d-a1f1-11f1-823d-0242ac140004",
+          "fallback_url": "images/zhuhai_out_2.jpg"
+        },
+        {
+          "cid": "a21dc752-55c9-11ee-8752-0242ac140004",
+          "name": "P1 停車場入口 1",
+          "raw_name": "出境小车道-P1停车场入口1",
+          "distance_m": 350,
+          "distance_label": "距查車點約 350 米",
+          "zone_level": "orange",
+          "is_congested": false,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=a21dc752-55c9-11ee-8752-0242ac140004",
+          "fallback_url": "images/zhuhai_out_3.jpg"
+        },
+        {
+          "cid": "a5c1086f-55c9-11ee-886f-0242ac140004",
+          "name": "P1 停車場入口路段",
+          "raw_name": "出境小车道-P1停车场入口路段",
+          "distance_m": null,
+          "distance_label": null,
+          "zone_level": "orange",
+          "is_congested": false,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=a5c1086f-55c9-11ee-886f-0242ac140004",
+          "fallback_url": "images/zhuhai_out_4.jpg"
+        },
+        {
+          "cid": "ea7c4608-590d-11ee-8608-0242ac140004",
+          "name": "連接線路段 1",
+          "raw_name": "出境小车道-连接线路段",
+          "distance_m": 500,
+          "distance_label": "距查車點約 500 米",
+          "zone_level": "red",
+          "is_congested": false,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=ea7c4608-590d-11ee-8608-0242ac140004",
+          "fallback_url": "images/zhuhai_out_5.jpg"
+        },
+        {
+          "cid": "1d221a96-bb61-11ee-9a96-0242ac140004",
+          "name": "連接線路段 2",
+          "raw_name": "出境小车道-连接线路段2",
+          "distance_m": 500,
+          "distance_label": "距查車點約 500 米",
+          "zone_level": "red",
+          "is_congested": false,
+          "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1d221a96-bb61-11ee-9a96-0242ac140004",
+          "fallback_url": "images/zhuhai_out_6.jpg"
+        }
+      ]
+    }
   },
   "hk_sb": {
-    "private_car": "廣場內 5 分鐘 / 廣場外 5 分鐘",
-    "inside_min": "5",
-    "outside_min": "5",
-    "source": "https://www.sb.gov.hk/eng/bwt/detail.html?cp=hzm&type=",
-    "note": "出境車輛通關廣場"
-  }
+    "updated_at": "2026-12-24 09:45:00",
+    "open_hours": "運作時間：24小時",
+    "departure": {
+      "car": {
+        "name": "私家車",
+        "status_code": 1,
+        "status_label": "正常",
+        "severity": "normal",
+        "locations": [
+          {
+            "name": "出境車輛通關廣場內",
+            "desc": "",
+            "wait_min": 5,
+            "status_code": 1,
+            "status_label": "正常",
+            "severity": "normal"
+          },
+          {
+            "name": "出境車輛通關廣場外",
+            "desc": "順朗路及赤鱲角路支路往出境車輛通關廣場",
+            "wait_min": 5,
+            "status_code": 1,
+            "status_label": "正常",
+            "severity": "normal"
+          }
+        ]
+      },
+      "car_summary": "廣場內 5 分鐘 / 廣場外 5 分鐘",
+      "gold_bus": {
+        "name": "跨境穿梭巴士(金巴)",
+        "status_code": 1,
+        "status_label": "正常",
+        "severity": "normal",
+        "locations": [
+          {
+            "name": "金巴上客區 - 前往澳門",
+            "desc": "",
+            "wait_min": 15,
+            "status_code": 1,
+            "status_label": "正常",
+            "severity": "normal"
+          },
+          {
+            "name": "金巴上客區 - 前往珠海",
+            "desc": "",
+            "wait_min": 15,
+            "status_code": 1,
+            "status_label": "正常",
+            "severity": "normal"
+          }
+        ]
+      }
+    },
+    "arrival": {
+      "car": {
+        "name": "私家車",
+        "status_code": 1,
+        "status_label": "正常",
+        "severity": "normal",
+        "locations": [
+          {
+            "name": "入境車輛通關廣場內",
+            "desc": "",
+            "wait_min": 5,
+            "status_code": 1,
+            "status_label": "正常",
+            "severity": "normal"
+          },
+          {
+            "name": "入境車輛通關廣場外",
+            "desc": "港珠澳大橋香港連接路往入境車輛通關廣場",
+            "wait_min": 5,
+            "status_code": 1,
+            "status_label": "正常",
+            "severity": "normal"
+          }
+        ]
+      },
+      "car_summary": "廣場內 5 分鐘 / 廣場外 5 分鐘",
+      "gold_bus": {
+        "name": "跨境穿梭巴士(金巴)",
+        "status_code": 1,
+        "status_label": "正常",
+        "severity": "normal",
+        "locations": [
+          {
+            "name": "金巴落客區",
+            "desc": "",
+            "wait_min": 5,
+            "status_code": 1,
+            "status_label": "正常",
+            "severity": "normal"
+          }
+        ]
+      }
+    },
+    "source_status": "https://www.sb.gov.hk/tc/bwt/status.html?type=outbound",
+    "source_departure": "https://www.sb.gov.hk/tc/bwt/detail.html?cp=hzm&type=outbound",
+    "source_arrival": "https://www.sb.gov.hk/tc/bwt/detail.html?cp=hzm&type=inbound"
+  },
+  "hk_cctv": [
+    {
+      "id": "NL184F",
+      "direction": "outbound",
+      "name": "香港口岸出境客車通關廣場",
+      "road": "港珠澳大橋香港口岸（北上出境）",
+      "url": "https://tdcctv.data.one.gov.hk/NL184F.JPG"
+    },
+    {
+      "id": "NL206F",
+      "direction": "outbound",
+      "name": "順朗路近北大嶼山公路",
+      "road": "往港珠澳大橋香港口岸方向",
+      "url": "https://tdcctv.data.one.gov.hk/NL206F.JPG"
+    },
+    {
+      "id": "NL131F",
+      "direction": "inbound",
+      "name": "香港口岸入境客車通關廣場",
+      "road": "港珠澳大橋香港口岸（回港入境）",
+      "url": "https://tdcctv.data.one.gov.hk/NL131F.JPG"
+    }
+  ],
+  "hkemobility_url": "https://www.hkemobility.gov.hk/tc/traffic-information/live/cctv",
+  "errors": []
 }

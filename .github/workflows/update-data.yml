@@ -2,8 +2,12 @@ name: Update HZMB Data
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
+
+concurrency:
+  group: update-hzmb-data
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -20,18 +24,16 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install dependencies
-        run: |
-          pip install requests beautifulsoup4 playwright
-          playwright install chromium
-
-      - name: Fetch latest data and images
-        run: python scripts/fetch_data.py
+      - name: Fetch latest data and fallback snapshots
+        run: python3 scripts/fetch_data.py
 
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data.json images/
-          git diff --staged --quiet || git commit -m "Update HZMB status and cameras [skip ci]"
-          git push
+          git add -A data.json images/
+          if ! git diff --staged --quiet; then
+            git commit -m "Update HZMB status and cameras [skip ci]"
+            git pull --rebase origin main
+            git push
+          fi
