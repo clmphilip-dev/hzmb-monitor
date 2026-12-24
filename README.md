@@ -20,6 +20,13 @@
 2. 到本儲存庫 **Settings → Secrets and variables → Actions → New repository secret**
 3. 新增 Secret 名稱 `AMAP_API_KEY`，貼上你的 Key 後重新執行一次 workflow 即可自動啟用
 
+## 進階功能：Telegram 自動出發／塞車提醒（可選）
+當珠海口岸由擁堵回落至順暢（適合出發）、口岸突然轉塞，或清遠高速出現局部擁堵時，可自動發送 Telegram 通知：
+1. 於 Telegram 找 `@BotFather` 建立 Bot 並取得 `TELEGRAM_BOT_TOKEN`
+2. 取得你的 `TELEGRAM_CHAT_ID`（例如傳訊息給 `@userinfobot` 或剛建立的 Bot 後查 `/getUpdates`）
+3. 到 **Settings → Secrets and variables → Actions** 新增 `TELEGRAM_BOT_TOKEN` 與 `TELEGRAM_CHAT_ID`
+4. 到 **Actions → Update HZMB Data & Deploy Pages → Run workflow**，勾選 **Send a test Telegram notification** 即可測試收訊
+
 ## 本機執行
 ```bash
 python3 scripts/fetch_data.py

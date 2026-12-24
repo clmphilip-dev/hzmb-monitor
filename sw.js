@@ -36,9 +36,15 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // Never intercept cross-origin live cameras or live data.json/fallback snapshots
+  // Never intercept cross-origin live cameras or live data/history/fallback snapshots
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith("/data.json") || url.pathname.includes("/images/")) return;
+  if (
+    url.pathname.endsWith("/data.json") ||
+    url.pathname.endsWith("/history.json") ||
+    url.pathname.includes("/images/")
+  ) {
+    return;
+  }
 
   // Network-first for shell files with offline fallback
   event.respondWith(

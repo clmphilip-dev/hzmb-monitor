@@ -24,6 +24,7 @@ from urllib.parse import quote, urlencode
 
 HKT = timezone(timedelta(hours=8))
 OUTPUT = Path("data.json")
+HISTORY_OUTPUT = Path("history.json")
 IMAGES_DIR = Path("images")
 IMAGES_DIR.mkdir(exist_ok=True)
 
@@ -1118,6 +1119,394 @@ def build_return_route(now_dt: datetime) -> dict:
     }
 
 
+ZH_STATE_META = {
+    3: ("順暢", "normal"),
+    4: ("輕微繁忙", "moderate"),
+    5: ("繁忙", "busy"),
+    6: ("非常擁堵", "heavy"),
+}
+
+
+def load_existing_history() -> list:
+    """Load rolling 6-hour queue history from live GitHub Pages or local disk."""
+    live_url = os.environ.get("LIVE_HISTORY_SEED_URL", "https://clmphilip-dev.github.io/hzmb-monitor/history.json")
+    if live_url:
+        try:
+            raw = http_request(f"{live_url}?t={int(time.time())}", timeout=10)
+            parsed = json.loads(raw.decode("utf-8"))
+            if isinstance(parsed, list):
+                return parsed
+        except Exception:
+            pass
+    if HISTORY_OUTPUT.exists():
+        try:
+            parsed = json.loads(HISTORY_OUTPUT.read_text(encoding="utf-8"))
+            if isinstance(parsed, list):
+                return parsed
+        except Exception:
+            pass
+    return []
+
+
+def _sb_max_wait(car_obj: dict | None) -> int | None:
+    if not car_obj:
+        return None
+    waits = [
+        int(loc["wait_min"])
+        for loc in (car_obj.get("locations") or [])
+        if loc.get("wait_min") is not None and str(loc.get("wait_min")).isdigit()
+    ]
+    return max(waits) if waits else None
+
+
+def update_history(history: list, now_dt: datetime, zhuhai: dict, hk_sb: dict, trip_route: dict, return_route: dict) -> list:
+    """Append current snapshot to rolling 6-hour history (deduplicating within 3-minute buckets)."""
+    now_ts = int(now_dt.timestamp())
+    cutoff = now_ts - 6 * 3600
+    pruned = [pt for pt in history if isinstance(pt, dict) and (pt.get("ts") or 0) >= cutoff]
+
+    point = {
+        "ts": now_ts,
+        "t": now_dt.strftime("%H:%M"),
+        "zh_in": (zhuhai.get("inbound") or {}).get("state"),
+        "zh_out": (zhuhai.get("outbound") or {}).get("state"),
+        "hk_dep": _sb_max_wait((hk_sb.get("departure") or {}).get("car")),
+        "hk_dep_sev": ((hk_sb.get("departure") or {}).get("car") or {}).get("severity", "unknown"),
+        "hk_arr": _sb_max_wait((hk_sb.get("arrival") or {}).get("car")),
+        "hk_arr_sev": ((hk_sb.get("arrival") or {}).get("car") or {}).get("severity", "unknown"),
+        "trip_sev": ((trip_route.get("amap_live") or {}).get("total") or {}).get("severity")
+        or trip_route.get("overall_severity", "unknown"),
+        "ret_sev": ((return_route.get("amap_live") or {}).get("total") or {}).get("severity")
+        or return_route.get("overall_severity", "unknown"),
+    }
+
+    if pruned and now_ts - int(pruned[-1].get("ts") or 0) < 180:
+        pruned[-1] = point
+    else:
+        pruned.append(point)
+
+    return pruned[-72:]
+
+
+def _fmt_span_label(span_min: int) -> str:
+    if span_min >= 90:
+        hrs = round(span_min / 60)
+        return f"近 {hrs} 小時"
+    if span_min >= 50:
+        return "近 1 小時"
+    return f"近 {max(5, span_min)} 分鐘"
+
+
+def _build_zh_trend(history: list, key: str) -> dict:
+    pts = [p for p in history if p.get(key) in ZH_STATE_META]
+    if not pts:
+        return {"direction": "init", "arrow": "•", "tone": "steady", "text": "暫無趨勢資料", "bars": []}
+
+    bars = [
+        {
+            "t": p["t"],
+            "sev": ZH_STATE_META[p[key]][1],
+            "tip": f"{p['t']} {ZH_STATE_META[p[key]][0]}",
+        }
+        for p in pts[-24:]
+    ]
+
+    cur_pt = pts[-1]
+    cur_state = cur_pt[key]
+    cur_label, cur_sev = ZH_STATE_META[cur_state]
+
+    if len(pts) < 2:
+        return {
+            "direction": "init",
+            "arrow": "•",
+            "tone": "steady",
+            "text": f"剛開始追蹤趨勢（目前「{cur_label}」，每 5 分鐘記錄）",
+            "bars": bars,
+        }
+
+    # Compare against ~60 minutes ago (or earliest available within 60 min)
+    target_ts = cur_pt["ts"] - 3600
+    recent = [p for p in pts if p["ts"] >= target_ts]
+    if len(recent) < 2:
+        recent = pts[-min(len(pts), 12) :]
+
+    first_pt = recent[0]
+    span_min = max(5, round((cur_pt["ts"] - first_pt["ts"]) / 60))
+    span_txt = _fmt_span_label(span_min)
+
+    states = [p[key] for p in recent]
+    peak = max(states)
+    low = min(states)
+
+    if cur_state > first_pt[key]:
+        prev_label = ZH_STATE_META[first_pt[key]][0]
+        return {
+            "direction": "up",
+            "arrow": "↑",
+            "tone": "worse",
+            "text": f"{span_txt}由「{prev_label}」升至「{cur_label}」（車流增加）",
+            "bars": bars,
+        }
+    if cur_state < first_pt[key]:
+        prev_label = ZH_STATE_META[first_pt[key]][0]
+        return {
+            "direction": "down",
+            "arrow": "↓",
+            "tone": "better",
+            "text": f"{span_txt}由「{prev_label}」回落至「{cur_label}」（正在消散）",
+            "bars": bars,
+        }
+    if cur_state < peak:
+        peak_label = ZH_STATE_META[peak][0]
+        return {
+            "direction": "down",
+            "arrow": "↓",
+            "tone": "better",
+            "text": f"已從早前「{peak_label}」回落至「{cur_label}」",
+            "bars": bars,
+        }
+    if cur_state > low:
+        return {
+            "direction": "up",
+            "arrow": "↑",
+            "tone": "worse",
+            "text": f"{span_txt}曾短暫回落，現維持「{cur_label}」",
+            "bars": bars,
+        }
+
+    # Steady over the whole window
+    full_span = max(5, round((cur_pt["ts"] - pts[0]["ts"]) / 60))
+    all_same = all(p[key] == cur_state for p in pts)
+    steady_span = _fmt_span_label(full_span if all_same else span_min)
+    tone = "warn" if cur_sev in ("busy", "heavy") else "steady"
+    return {
+        "direction": "flat",
+        "arrow": "→",
+        "tone": tone,
+        "text": f"{steady_span}持續「{cur_label}」",
+        "bars": bars,
+    }
+
+
+def _build_hk_trend(history: list, wait_key: str, sev_key: str) -> dict:
+    pts = [p for p in history if p.get(wait_key) is not None]
+    if not pts:
+        return {"direction": "init", "arrow": "•", "tone": "steady", "text": "暫無趨勢資料", "bars": []}
+
+    bars = [
+        {
+            "t": p["t"],
+            "sev": p.get(sev_key, "normal"),
+            "tip": f"{p['t']} 約 {p[wait_key]} 分鐘",
+        }
+        for p in pts[-24:]
+    ]
+
+    cur_pt = pts[-1]
+    cur_val = int(cur_pt[wait_key])
+    cur_sev = cur_pt.get(sev_key, "normal")
+
+    if len(pts) < 2:
+        return {
+            "direction": "init",
+            "arrow": "•",
+            "tone": "steady",
+            "text": f"剛開始追蹤趨勢（目前約 {cur_val} 分鐘）",
+            "bars": bars,
+        }
+
+    target_ts = cur_pt["ts"] - 3600
+    recent = [p for p in pts if p["ts"] >= target_ts]
+    if len(recent) < 2:
+        recent = pts[-min(len(pts), 12) :]
+
+    first_pt = recent[0]
+    first_val = int(first_pt[wait_key])
+    span_min = max(5, round((cur_pt["ts"] - first_pt["ts"]) / 60))
+    span_txt = _fmt_span_label(span_min)
+
+    if cur_val >= first_val + 5:
+        return {
+            "direction": "up",
+            "arrow": "↑",
+            "tone": "worse",
+            "text": f"{span_txt}由 {first_val} 分鐘升至 {cur_val} 分鐘",
+            "bars": bars,
+        }
+    if cur_val <= first_val - 5:
+        return {
+            "direction": "down",
+            "arrow": "↓",
+            "tone": "better",
+            "text": f"{span_txt}由 {first_val} 分鐘回落至 {cur_val} 分鐘",
+            "bars": bars,
+        }
+
+    full_span = max(5, round((cur_pt["ts"] - pts[0]["ts"]) / 60))
+    all_steady = all(abs(int(p[wait_key]) - cur_val) < 5 for p in pts)
+    steady_span = _fmt_span_label(full_span if all_steady else span_min)
+    tone = "warn" if cur_sev in ("busy", "heavy") else "steady"
+    return {
+        "direction": "flat",
+        "arrow": "→",
+        "tone": tone,
+        "text": f"{steady_span}穩定維持約 {cur_val} 分鐘",
+        "bars": bars,
+    }
+
+
+def compute_trends(history: list) -> dict:
+    return {
+        "samples": len(history),
+        "zh_inbound": _build_zh_trend(history, "zh_in"),
+        "zh_outbound": _build_zh_trend(history, "zh_out"),
+        "hk_departure": _build_hk_trend(history, "hk_dep", "hk_dep_sev"),
+        "hk_arrival": _build_hk_trend(history, "hk_arr", "hk_arr_sev"),
+    }
+
+
+def send_telegram_message(token: str, chat_id: str, text: str) -> bool:
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = json.dumps(
+        {
+            "chat_id": chat_id,
+            "text": text,
+            "disable_web_page_preview": True,
+        }
+    ).encode("utf-8")
+    try:
+        resp = json.loads(http_request(url, method="POST", body=payload, content_type="application/json", timeout=15).decode("utf-8"))
+        if resp.get("ok"):
+            print("[telegram] notification sent")
+            return True
+        print(f"[telegram] API rejected: {resp}")
+    except Exception as exc:
+        print(f"[telegram] send failed: {exc}")
+    return False
+
+
+def _fmt_mins_tc(mins: int | None) -> str:
+    if mins is None:
+        return "--"
+    h, m = divmod(int(mins), 60)
+    return f"{h} 小時 {m} 分" if h else f"{m} 分鐘"
+
+
+def maybe_send_telegram(prev_data: dict, cur_data: dict) -> None:
+    """Send smart, non-spammy Telegram alerts on meaningful border or highway state changes."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not chat_id:
+        return
+
+    site_url = "https://clmphilip-dev.github.io/hzmb-monitor/"
+    is_test = os.environ.get("TEST_TELEGRAM", "").strip().lower() == "true"
+
+    cur_zh_in = (cur_data.get("zhuhai") or {}).get("inbound") or {}
+    cur_zh_out = (cur_data.get("zhuhai") or {}).get("outbound") or {}
+    cur_hk_dep = (cur_data.get("hk_sb") or {}).get("departure") or {}
+    cur_hk_arr = (cur_data.get("hk_sb") or {}).get("arrival") or {}
+    cur_trip = cur_data.get("trip_route") or {}
+    cur_ret = cur_data.get("return_route") or {}
+
+    if is_test:
+        trip_total = (cur_trip.get("amap_live") or {}).get("total")
+        ret_total = (cur_ret.get("amap_live") or {}).get("total")
+        trip_txt = (
+            f"{trip_total['status_label']}（{_fmt_mins_tc(trip_total['duration_min'])}，預計 {trip_total['eta_clock_hkt']} 到）"
+            if trip_total
+            else cur_trip.get("overall_label", "--")
+        )
+        ret_txt = (
+            f"{ret_total['status_label']}（{_fmt_mins_tc(ret_total['duration_min'])}，預計 {ret_total['eta_clock_hkt']} 到）"
+            if ret_total
+            else cur_ret.get("overall_label", "--")
+        )
+        msg = (
+            f"✅ 港珠澳口岸監察 Telegram 通知測試成功\n"
+            f"時間：{cur_data.get('updated_at')} HKT\n\n"
+            f"• 香港出境私家車：{cur_hk_dep.get('car_summary', '--')}\n"
+            f"• 珠海入境：{cur_zh_in.get('level', '--')}（{cur_zh_in.get('summary', '--')}）\n"
+            f"• 珠海出境：{cur_zh_out.get('level', '--')}（{cur_zh_out.get('summary', '--')}）\n"
+            f"• 香港入境私家車：{cur_hk_arr.get('car_summary', '--')}\n"
+            f"• 去程清遠長隆：{trip_txt}\n"
+            f"• 回程返灝景灣：{ret_txt}\n\n"
+            f"即時畫面：{site_url}"
+        )
+        send_telegram_message(token, chat_id, msg)
+        return
+
+    if not prev_data:
+        return
+
+    alerts = []
+
+    # 1. Zhuhai Inbound transitions
+    prev_in = (prev_data.get("zhuhai") or {}).get("inbound") or {}
+    p_in_st, c_in_st = prev_in.get("state"), cur_zh_in.get("state")
+    if p_in_st and c_in_st and p_in_st != c_in_st:
+        if p_in_st >= 5 and c_in_st <= 4:
+            alerts.append(
+                f"🟢 北上好時機：珠海入境由「{prev_in.get('level')}」回落至「{cur_zh_in.get('level')}」（{cur_zh_in.get('summary')}）"
+            )
+        elif c_in_st >= 5 and c_in_st > p_in_st:
+            alerts.append(
+                f"🔴 珠海入境轉塞：由「{prev_in.get('level')}」升至「{cur_zh_in.get('level')}」（{cur_zh_in.get('summary')}）"
+            )
+
+    # 2. Zhuhai Outbound transitions
+    prev_out = (prev_data.get("zhuhai") or {}).get("outbound") or {}
+    p_out_st, c_out_st = prev_out.get("state"), cur_zh_out.get("state")
+    if p_out_st and c_out_st and p_out_st != c_out_st:
+        if p_out_st >= 5 and c_out_st <= 4:
+            alerts.append(
+                f"🟢 回港好時機：珠海出境由「{prev_out.get('level')}」回落至「{cur_zh_out.get('level')}」（{cur_zh_out.get('summary')}）"
+            )
+        elif c_out_st >= 5 and c_out_st > p_out_st:
+            alerts.append(
+                f"🔴 珠海出境轉塞：由「{prev_out.get('level')}」升至「{cur_zh_out.get('level')}」（{cur_zh_out.get('summary')}）"
+            )
+
+    # 3. HK SB Private Car transitions (normal <-> busy/heavy)
+    for key, label in (("departure", "香港出境私家車"), ("arrival", "香港入境私家車")):
+        p_car = ((prev_data.get("hk_sb") or {}).get(key) or {}).get("car") or {}
+        c_block = (cur_data.get("hk_sb") or {}).get(key) or {}
+        c_car = c_block.get("car") or {}
+        p_sev, c_sev = p_car.get("severity"), c_car.get("severity")
+        if p_sev and c_sev and p_sev != c_sev:
+            if p_sev in ("busy", "heavy") and c_sev == "normal":
+                alerts.append(f"🟢 {label}恢復「正常」（{c_block.get('car_summary', '--')}）")
+            elif c_sev in ("busy", "heavy"):
+                alerts.append(f"🟠 {label}轉為「{c_car.get('status_label')}」（{c_block.get('car_summary', '--')}）")
+
+    # 4. Qingyuan Outbound / Return highway congestion alerts
+    for route_key, route_label in (("trip_route", "去程清遠長隆高速"), ("return_route", "回程返港高速")):
+        p_rt = prev_data.get(route_key) or {}
+        c_rt = cur_data.get(route_key) or {}
+        p_tot = (p_rt.get("amap_live") or {}).get("total") or {}
+        c_tot = (c_rt.get("amap_live") or {}).get("total") or {}
+        p_sev = p_tot.get("severity") or p_rt.get("overall_severity")
+        c_sev = c_tot.get("severity") or c_rt.get("overall_severity")
+        if p_sev and c_sev and p_sev != c_sev:
+            if c_sev == "heavy":
+                roads = "、".join(c_tot.get("jammed_roads") or [])
+                detail = f"（擁堵：{roads}）" if roads else ""
+                eta = f"，車程 {_fmt_mins_tc(c_tot.get('duration_min'))}" if c_tot.get("duration_min") else ""
+                alerts.append(f"🔴 {route_label}出現「局部擁堵」{detail}{eta}")
+            elif p_sev == "heavy" and c_sev == "normal":
+                alerts.append(f"🟢 {route_label}已恢復「全線暢通」")
+
+    if not alerts:
+        return
+
+    body = (
+        f"🚗 港珠澳及清遠路況變動提醒（{cur_data.get('updated_at')} HKT）\n\n"
+        + "\n".join(f"• {a}" for a in alerts)
+        + f"\n\n即時監察：{site_url}"
+    )
+    send_telegram_message(token, chat_id, body)
+
+
 def load_existing_seed() -> dict:
     """Load previous data.json from live GitHub Pages (preferred) or local disk for outage fallback."""
     live_url = os.environ.get("LIVE_DATA_SEED_URL", "https://clmphilip-dev.github.io/hzmb-monitor/data.json")
@@ -1142,6 +1531,7 @@ def main():
     now_ts = int(now_dt.timestamp())
 
     existing = load_existing_seed()
+    existing_history = load_existing_history()
 
     errors = []
 
@@ -1166,6 +1556,9 @@ def main():
     trip_route = build_trip_route(now_dt)
     return_route = build_return_route(now_dt)
 
+    history = update_history(existing_history, now_dt, zhuhai, hk_sb, trip_route, return_route)
+    trends = compute_trends(history)
+
     data = {
         "updated_at": now_str,
         "updated_iso": now_iso,
@@ -1173,6 +1566,7 @@ def main():
         "timezone": "Asia/Hong_Kong (UTC+8)",
         "zhuhai": zhuhai,
         "hk_sb": hk_sb,
+        "trends": trends,
         "hk_cctv": build_hk_cctv(),
         "trip_route": trip_route,
         "return_route": return_route,
@@ -1181,12 +1575,15 @@ def main():
     }
 
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    HISTORY_OUTPUT.write_text(json.dumps(history, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    maybe_send_telegram(existing, data)
 
     in_cams = len((zhuhai.get("inbound") or {}).get("cameras", []))
     out_cams = len((zhuhai.get("outbound") or {}).get("cameras", []))
-    print(f"Updated at: {now_str} HKT")
-    print(f"Zhuhai Inbound:  {(zhuhai.get('inbound') or {}).get('level')} ({in_cams} cams)")
-    print(f"Zhuhai Outbound: {(zhuhai.get('outbound') or {}).get('level')} ({out_cams} cams)")
+    print(f"Updated at: {now_str} HKT (history points: {len(history)})")
+    print(f"Zhuhai Inbound:  {(zhuhai.get('inbound') or {}).get('level')} ({in_cams} cams) | {trends['zh_inbound']['text']}")
+    print(f"Zhuhai Outbound: {(zhuhai.get('outbound') or {}).get('level')} ({out_cams} cams) | {trends['zh_outbound']['text']}")
     print(f"HK SB Departure: {(hk_sb.get('departure') or {}).get('car_summary')}")
     print(f"HK SB Arrival:   {(hk_sb.get('arrival') or {}).get('car_summary')}")
     print(f"Outbound Trip:   {trip_route['overall_label']}")

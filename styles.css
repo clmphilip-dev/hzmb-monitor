@@ -835,6 +835,83 @@ body {
 .bar-yellow { background: #f59e0b; }
 .bar-red { background: #ef4444; }
 
+/* Border Queue Trend Strip */
+.trend-box {
+  margin-top: 10px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trend-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.trend-line.tone-worse,
+.trend-line.tone-warn {
+  color: var(--orange);
+}
+
+.trend-line.tone-better {
+  color: var(--green);
+}
+
+.trend-arrow {
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.trend-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 14px;
+}
+
+.trend-bar {
+  flex: 1;
+  max-width: 14px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.trend-bar.sev-normal {
+  height: 6px;
+  background: var(--green);
+}
+
+.trend-bar.sev-moderate {
+  height: 9px;
+  background: var(--amber);
+}
+
+.trend-bar.sev-busy {
+  height: 12px;
+  background: var(--orange);
+}
+
+.trend-bar.sev-heavy {
+  height: 14px;
+  background: var(--red);
+}
+
+.trend-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
 /* Footer */
 footer {
   margin-top: 28px;

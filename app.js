@@ -78,7 +78,37 @@
     }
   }
 
-  function renderHkSbCard(sb, dirKey) {
+  function renderTrendStrip(trend) {
+    if (!trend || !trend.text) return "";
+    const bars = trend.bars || [];
+    const barsHtml = bars.length
+      ? `
+        <div class="trend-bars" aria-label="近期排隊趨勢">
+          ${bars
+            .map(
+              (b) =>
+                `<span class="trend-bar sev-${esc(b.sev || "normal")}" title="${esc(b.tip || b.t)}"></span>`
+            )
+            .join("")}
+        </div>
+        ${
+          bars.length >= 2
+            ? `<div class="trend-bar-meta"><span>${esc(bars[0].t)}</span><span>${esc(bars[bars.length - 1].t)}</span></div>`
+            : ""
+        }`
+      : "";
+
+    return `
+      <div class="trend-box">
+        <div class="trend-line tone-${esc(trend.tone || "steady")}">
+          <span class="trend-arrow">${esc(trend.arrow || "•")}</span>
+          <span>${esc(trend.text)}</span>
+        </div>
+        ${barsHtml}
+      </div>`;
+  }
+
+  function renderHkSbCard(sb, dirKey, trend) {
     const isDep = dirKey === "departure";
     const block = sb?.[dirKey];
     const car = block?.car;
@@ -123,6 +153,7 @@
             <div class="metric-note">${esc(loc2?.desc || `狀態：${loc2?.status_label || "--"}`)}</div>
           </div>
         </div>
+        ${renderTrendStrip(trend)}
         <div class="extra-row">
           <span>金巴參考：${esc(busSummary || "--")}</span>
           <a class="section-link" href="${esc(detailUrl)}" target="_blank" rel="noopener noreferrer">保安局詳情 ↗</a>
@@ -131,7 +162,7 @@
     `;
   }
 
-  function renderZhuhaiCard(zh, dirKey) {
+  function renderZhuhaiCard(zh, dirKey, trend) {
     const isIn = dirKey === "inbound";
     const block = zh?.[dirKey];
     const title = isIn ? "珠海口岸入境（小客車）" : "珠海口岸出境（小客車）";
@@ -166,6 +197,7 @@
           <span>${midDist}</span>
           <span>超500米</span>
         </div>
+        ${renderTrendStrip(trend)}
         <div class="extra-row">
           <span>可用實時車道鏡頭：${camCount} 個</span>
           <a class="section-link" href="${esc(zh?.source || "https://traffic-info.gzazhka.com:5015/#/")}" target="_blank" rel="noopener noreferrer">珠海口岸官網 ↗</a>
@@ -296,8 +328,8 @@
           <h2>北上通關狀態（香港 → 珠海）</h2>
         </div>
         <div class="status-grid">
-          ${renderHkSbCard(data.hk_sb, "departure")}
-          ${renderZhuhaiCard(data.zhuhai, "inbound")}
+          ${renderHkSbCard(data.hk_sb, "departure", data.trends?.hk_departure)}
+          ${renderZhuhaiCard(data.zhuhai, "inbound", data.trends?.zh_inbound)}
         </div>
       </section>
       ${renderHkCctvSection(data.hk_cctv || [], "outbound", "1. 香港段實時 CCTV（NL184F 出境廣場 · NL206F 順朗路）")}
@@ -312,8 +344,8 @@
           <h2>南下回港狀態（珠海 → 香港）</h2>
         </div>
         <div class="status-grid">
-          ${renderZhuhaiCard(data.zhuhai, "outbound")}
-          ${renderHkSbCard(data.hk_sb, "arrival")}
+          ${renderZhuhaiCard(data.zhuhai, "outbound", data.trends?.zh_outbound)}
+          ${renderHkSbCard(data.hk_sb, "arrival", data.trends?.hk_arrival)}
         </div>
       </section>
       ${renderZhuhaiCamsSection(data.zhuhai?.outbound, "1. 珠海段實時車道（出境港澳小車道）")}
@@ -441,6 +473,7 @@
     const zhIn = data.zhuhai?.inbound;
     const zhSev = zhIn?.severity || "unknown";
 
+    const zhInTrend = data.trends?.zh_inbound;
     const borderRowHtml = `
       <div class="route-row is-border">
         <div class="route-row-main">
@@ -449,6 +482,11 @@
             <div>
               <div class="route-row-title">港珠澳大橋跨海及兩地通關</div>
               <div class="route-row-sub">香港出境私家車：${esc(hkSummary)} · 珠海入境：${esc(zhIn?.summary || "--")}</div>
+              ${
+                zhInTrend?.text
+                  ? `<div class="route-row-sub">珠海趨勢：${esc(zhInTrend.arrow)} ${esc(zhInTrend.text)}</div>`
+                  : ""
+              }
             </div>
           </div>
           <div class="route-row-right">
@@ -503,6 +541,7 @@
     const zhSev = zhOut?.severity || "unknown";
     const hkArrCar = data.hk_sb?.arrival?.car;
     const hkArrSummary = data.hk_sb?.arrival?.car_summary || "--";
+    const zhOutTrend = data.trends?.zh_outbound;
 
     const borderRowHtml = `
       <div class="route-row is-border">
@@ -512,6 +551,11 @@
             <div>
               <div class="route-row-title">港珠澳大橋出境及回港通關</div>
               <div class="route-row-sub">珠海出境：${esc(zhOut?.summary || "--")} · 香港入境私家車：${esc(hkArrSummary)}</div>
+              ${
+                zhOutTrend?.text
+                  ? `<div class="route-row-sub">珠海趨勢：${esc(zhOutTrend.arrow)} ${esc(zhOutTrend.text)}</div>`
+                  : ""
+              }
             </div>
           </div>
           <div class="route-row-right">

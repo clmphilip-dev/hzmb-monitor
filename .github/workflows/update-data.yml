@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
+    inputs:
+      test_telegram:
+        description: 'Send a test Telegram notification with current status'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,15 +38,18 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Fetch latest data and fallback snapshots
+      - name: Fetch latest data, trends, and fallback snapshots
         env:
           AMAP_API_KEY: ${{ secrets.AMAP_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEST_TELEGRAM: ${{ inputs.test_telegram || 'false' }}
         run: python3 scripts/fetch_data.py
 
       - name: Stage static site artifact
         run: |
           mkdir -p _site
-          cp index.html return.html styles.css app.js manifest.json sw.js data.json _site/
+          cp index.html return.html styles.css app.js manifest.json sw.js data.json history.json _site/
           cp -r icons images _site/
           touch _site/.nojekyll
 
