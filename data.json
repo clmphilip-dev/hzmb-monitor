@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-24 10:13:13",
-  "updated_iso": "2026-12-24T10:13:13+08:00",
-  "updated_ts": 1798078393,
+  "updated_at": "2026-12-24 10:15:14",
+  "updated_iso": "2026-12-24T10:15:14+08:00",
+  "updated_ts": 1798078514,
   "timezone": "Asia/Hong_Kong (UTC+8)",
   "zhuhai": {
     "source": "https://traffic-info.gzazhka.com:5015/#/",
@@ -139,7 +139,7 @@
     }
   },
   "hk_sb": {
-    "updated_at": "2026-12-24 10:00:00",
+    "updated_at": "2026-12-24 10:15:00",
     "open_hours": "運作時間：24小時",
     "departure": {
       "car": {
