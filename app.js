@@ -15,6 +15,7 @@
           : localStorage.getItem(STORAGE_KEY) || "northbound",
     countdown: REFRESH_INTERVAL_SEC,
     imgStamp: Date.now(),
+    lastFetchMs: 0,
     lightboxCam: null,
     loading: false,
   };
@@ -663,12 +664,29 @@
     });
   }
 
+  function updateFreshness(updatedTs) {
+    if (!updatedTs) {
+      els.updatedAgo.textContent = "";
+      els.updatedAgo.classList.remove("meta-stale");
+      return;
+    }
+    const diffSec = Math.max(0, Math.floor(Date.now() / 1000 - updatedTs));
+    const ago = formatAgo(updatedTs);
+    if (diffSec >= 1200) {
+      els.updatedAgo.textContent = `${ago}（排程稍有延遲，鏡頭仍實時）`;
+      els.updatedAgo.classList.add("meta-stale");
+    } else {
+      els.updatedAgo.textContent = ago;
+      els.updatedAgo.classList.remove("meta-stale");
+    }
+  }
+
   function render() {
     const data = state.data;
     if (!data) return;
 
     els.updatedAt.textContent = data.updated_at ? `${data.updated_at} HKT` : "--";
-    els.updatedAgo.textContent = formatAgo(data.updated_ts);
+    updateFreshness(data.updated_ts);
     els.sbUpdatedAt.textContent = data.hk_sb?.updated_at ? data.hk_sb.updated_at : "--";
 
     els.tabs.forEach((btn) => {
@@ -710,6 +728,7 @@
     state.loading = true;
     els.refreshBtn.classList.add("loading");
     state.imgStamp = Date.now();
+    state.lastFetchMs = state.imgStamp;
     state.countdown = REFRESH_INTERVAL_SEC;
 
     try {
@@ -760,7 +779,7 @@
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && state.countdown <= 10) {
+    if (!document.hidden && Date.now() - state.lastFetchMs >= 30000) {
       refreshAll(false);
     }
   });
@@ -769,7 +788,7 @@
   setInterval(() => {
     if (document.hidden) return;
     if (state.data?.updated_ts) {
-      els.updatedAgo.textContent = formatAgo(state.data.updated_ts);
+      updateFreshness(state.data.updated_ts);
     }
     state.countdown -= 1;
     if (state.countdown <= 0) {

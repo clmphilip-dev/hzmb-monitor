@@ -565,6 +565,9 @@ def _decode_png(data: bytes):
     return w, h, ct, palette, trns, recon
 
 
+_AMAP_TILE_MEM_CACHE: dict[tuple[int, int], tuple] = {}
+
+
 def sample_amap_tile_traffic(leg_sample_points: dict[str, list[tuple[float, float]]]) -> dict[str, dict]:
     """Sample live Amap traffic tiles (tm.amap.com) to compute green/yellow/red traffic ratios per leg."""
     z = 11
@@ -575,21 +578,30 @@ def sample_amap_tile_traffic(leg_sample_points: dict[str, list[tuple[float, floa
             tx, ty, _, _ = _deg2tile_px(lat, lon, z)
             needed_tiles.add((tx, ty))
 
+    missing_tiles = [coords for coords in needed_tiles if coords not in _AMAP_TILE_MEM_CACHE]
+
     def fetch_tile(coords):
         tx, ty = coords
         url = f"https://tm.amap.com/trafficengine/mapabc/traffictile?v=1.0&t=1&x={tx}&y={ty}&z={z}&_={ts}"
-        try:
-            raw = http_request(url, timeout=12)
-            return coords, _decode_png(raw)
-        except Exception as exc:
-            print(f"[amap-tile] failed ({tx},{ty}): {exc}")
-            return coords, None
+        last_exc = None
+        for attempt in range(3):
+            try:
+                raw = http_request(url, timeout=15)
+                return coords, _decode_png(raw)
+            except Exception as exc:
+                last_exc = exc
+                if attempt < 2:
+                    time.sleep(0.8 * (attempt + 1))
+        print(f"[amap-tile] failed ({tx},{ty}) after 3 tries: {last_exc}")
+        return coords, None
 
-    tile_cache = {}
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        for coords, decoded in pool.map(fetch_tile, needed_tiles):
-            if decoded:
-                tile_cache[coords] = decoded
+    if missing_tiles:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for coords, decoded in pool.map(fetch_tile, missing_tiles):
+                if decoded:
+                    _AMAP_TILE_MEM_CACHE[coords] = decoded
+
+    tile_cache = _AMAP_TILE_MEM_CACHE
 
     results = {}
     for leg_id, pts in leg_sample_points.items():
@@ -800,10 +812,13 @@ def _aggregate_amap_total(
     }
 
 
-def build_trip_route(now_dt: datetime) -> dict:
+def build_trip_route(now_dt: datetime, prev_route: dict | None = None) -> dict:
     """Build the Qingyuan Chimelong route monitor payload with live Amap traffic status."""
     stops = TRIP_STOPS
     s_origin, s_zh, s_fs, s_hh, s_hf, s_dest = stops
+    prev_legs_by_id = {
+        leg["id"]: leg for leg in (prev_route or {}).get("legs") or [] if isinstance(leg, dict) and leg.get("id")
+    }
 
     leg_defs = [
         {
@@ -872,7 +887,8 @@ def build_trip_route(now_dt: datetime) -> dict:
 
     legs = []
     for leg in leg_defs:
-        tile_tr = tile_traffic_map.get(leg["id"])
+        prev_leg = prev_legs_by_id.get(leg["id"]) or {}
+        tile_tr = tile_traffic_map.get(leg["id"]) or prev_leg.get("tile_traffic")
         leg_out = {
             "id": leg["id"],
             "badge": leg["badge"],
@@ -900,6 +916,7 @@ def build_trip_route(now_dt: datetime) -> dict:
                 )
             except Exception as exc:
                 print(f"[amap] leg {leg['id']} failed: {exc}")
+                leg_out["live"] = prev_leg.get("live")
 
         eff_sev = (leg_out["live"] or tile_tr or {}).get("severity", "unknown")
         if sev_rank.get(eff_sev, 0) > sev_rank.get(worst_sev, 0):
@@ -960,9 +977,12 @@ def build_return_hk_cctv() -> list:
     ]
 
 
-def build_return_route(now_dt: datetime) -> dict:
+def build_return_route(now_dt: datetime, prev_route: dict | None = None) -> dict:
     """Build the return route monitor payload: 清遠新世界酒店 -> 佛山東服務區(南沙方向) -> 珠海口岸 -> 灝景灣."""
     return_share_url = "https://surl.amap.com/Jh3877s23Si"
+    prev_legs_by_id = {
+        leg["id"]: leg for leg in (prev_route or {}).get("legs") or [] if isinstance(leg, dict) and leg.get("id")
+    }
     stops = [
         {
             "id": "origin",
@@ -1061,7 +1081,8 @@ def build_return_route(now_dt: datetime) -> dict:
 
     legs = []
     for leg in leg_defs:
-        tile_tr = tile_traffic_map.get(leg["id"])
+        prev_leg = prev_legs_by_id.get(leg["id"]) or {}
+        tile_tr = tile_traffic_map.get(leg["id"]) or prev_leg.get("tile_traffic")
         leg_out = {
             "id": leg["id"],
             "badge": leg["badge"],
@@ -1089,6 +1110,7 @@ def build_return_route(now_dt: datetime) -> dict:
                 )
             except Exception as exc:
                 print(f"[amap] return leg {leg['id']} failed: {exc}")
+                leg_out["live"] = prev_leg.get("live")
 
         eff_sev = (leg_out["live"] or tile_tr or {}).get("severity", "unknown")
         if sev_rank.get(eff_sev, 0) > sev_rank.get(worst_sev, 0):
@@ -1553,8 +1575,8 @@ def main():
         errors.append(f"hk_sb: {exc}")
         hk_sb = existing.get("hk_sb") or {}
 
-    trip_route = build_trip_route(now_dt)
-    return_route = build_return_route(now_dt)
+    trip_route = build_trip_route(now_dt, existing.get("trip_route"))
+    return_route = build_return_route(now_dt, existing.get("return_route"))
 
     history = update_history(existing_history, now_dt, zhuhai, hk_sb, trip_route, return_route)
     trends = compute_trends(history)

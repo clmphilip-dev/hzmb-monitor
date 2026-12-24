@@ -912,6 +912,11 @@ body {
   color: var(--text-muted);
 }
 
+.meta-stale {
+  color: var(--amber);
+  font-weight: 600;
+}
+
 /* Footer */
 footer {
   margin-top: 28px;

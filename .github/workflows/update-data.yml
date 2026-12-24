@@ -5,7 +5,8 @@ on:
     branches:
       - main
   schedule:
-    - cron: '*/5 * * * *'
+    # Off-peak minutes avoid GitHub Actions' :00/:05/:15/:30 global cron congestion spikes
+    - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
     inputs:
       test_telegram:
