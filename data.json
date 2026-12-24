@@ -1,25 +1,25 @@
 {
-  "updated_at": "2026-12-24 00:39:50",
+  "updated_at": "2026-12-24 01:15:11",
   "zhuhai": {
     "level": "順暢",
     "cameras": [
       {
-        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=c59c5601-e5ac-11ed-9601-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dc59c5601-e5ac-11ed-9601-0242ac140004%26routeId%3D2%26timestamp%3D1798072795%26token%3D8144da2707fb966da484f3693c543a0e",
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=c59c5601-e5ac-11ed-9601-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dc59c5601-e5ac-11ed-9601-0242ac140004%26routeId%3D2%26timestamp%3D1798074914%26token%3D570fa26803f4914f7942f58d06cd19c2",
         "cid": "c59c5601-e5ac-11ed-9601-0242ac140004",
         "direction": "入境珠海"
       },
       {
-        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=ca30a2f7-e5ac-11ed-a2f7-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dca30a2f7-e5ac-11ed-a2f7-0242ac140004%26routeId%3D2%26timestamp%3D1798072795%26token%3D66eb2399e1e085c0e3d33b630da35229",
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=ca30a2f7-e5ac-11ed-a2f7-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dca30a2f7-e5ac-11ed-a2f7-0242ac140004%26routeId%3D2%26timestamp%3D1798074914%26token%3Dcca31abab3ff974b1e371e27057bd4db",
         "cid": "ca30a2f7-e5ac-11ed-a2f7-0242ac140004",
         "direction": "入境珠海"
       },
       {
-        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1a1d3d35-55ca-11ee-bd35-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3D1a1d3d35-55ca-11ee-bd35-0242ac140004%26routeId%3D2%26timestamp%3D1798072795%26token%3D145182ff3edada5e79d3ba9ca5f44eb3",
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=1a1d3d35-55ca-11ee-bd35-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3D1a1d3d35-55ca-11ee-bd35-0242ac140004%26routeId%3D2%26timestamp%3D1798074914%26token%3D8796065a64c569b2ae78117479b7cfec",
         "cid": "1a1d3d35-55ca-11ee-bd35-0242ac140004",
         "direction": "入境珠海"
       },
       {
-        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=d1c6d501-5439-11ee-9501-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dd1c6d501-5439-11ee-9501-0242ac140004%26routeId%3D2%26timestamp%3D1798072795%26token%3Da2d3b144e9f1e43bf3c1c22273a198a7",
+        "url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=d1c6d501-5439-11ee-9501-0242ac140004&imgurl=%2Fwx%2Fpreview%2Fv2m_alarm%2Fapi%2Fopen%2Froute%2Fdevice-snap-image%3Fid%3Dd1c6d501-5439-11ee-9501-0242ac140004%26routeId%3D2%26timestamp%3D1798074914%26token%3Df7c557d62ecbad276019dbfbabc44725",
         "cid": "d1c6d501-5439-11ee-9501-0242ac140004",
         "direction": "入境珠海"
       }
