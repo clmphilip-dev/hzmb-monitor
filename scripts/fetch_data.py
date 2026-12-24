@@ -23,30 +23,28 @@ def fetch_zhuhai_playwright():
         page = browser.new_page()
         page.set_default_timeout(120000)
         page.goto(BASE + "/#/", wait_until="domcontentloaded")
-        page.wait_for_timeout(15000)
+        page.wait_for_timeout(18000)
 
-        # Force switch to inbound using JS
-        page.evaluate("""
-            () => {
-                const els = Array.from(document.querySelectorAll('*'));
-                const inbound = els.find(el => el.textContent && el.textContent.includes('入境珠海') && el.children.length < 5);
-                if (inbound) inbound.click();
-            }
-        """)
-        page.wait_for_timeout(8000)
+        # Multiple attempts to switch to inbound and load more
+        for attempt in range(3):
+            page.evaluate("""
+                () => {
+                    // Click inbound
+                    const all = Array.from(document.querySelectorAll('div, span, a, button'));
+                    const inbound = all.find(el => 
+                        el.innerText && (el.innerText.includes('入境珠海') || el.innerText.includes('GO TO ZHUHAI'))
+                        && el.innerText.length < 30
+                    );
+                    if (inbound) inbound.click();
 
-        # Force click 查看更多 via JS
-        page.evaluate("""
-            () => {
-                const els = Array.from(document.querySelectorAll('*'));
-                const more = els.find(el => el.textContent && el.textContent.trim() === '查看更多');
-                if (more) more.click();
-            }
-        """)
-        page.wait_for_timeout(8000)
-
-        page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-        page.wait_for_timeout(3000)
+                    // Click more
+                    const more = all.find(el => el.innerText && el.innerText.trim() === '查看更多');
+                    if (more) more.click();
+                }
+            """)
+            page.wait_for_timeout(6000)
+            page.evaluate("window.scrollBy(0, 500)")
+            page.wait_for_timeout(2000)
 
         text = page.inner_text("body")
         level = "未知"
@@ -76,7 +74,7 @@ def fetch_zhuhai_playwright():
         return {
             "level": level,
             "cameras": cameras[:8],
-            "note": "入境珠海方向快拍"
+            "note": f"入境珠海方向快拍（{len(cameras)} 個）"
         }
 
 def fetch_hk_sb_playwright():
