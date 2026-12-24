@@ -1,6 +1,6 @@
 # 港珠澳大橋口岸即時監察（HZMB Live Monitor）
 
-整合三個官方口岸交通資訊來源的單頁監察儀表板，透過 GitHub Pages 部署、GitHub Actions 定時更新，並在瀏覽器端直接刷新實時鏡頭：
+整合港珠澳大橋口岸與清遠長隆自駕路線的即時交通監察儀表板，透過 GitHub Pages 部署、GitHub Actions 定時更新，並在瀏覽器端直接刷新實時鏡頭：
 
 1. **珠海口岸車道**（`https://traffic-info.gzazhka.com:5015/#/`）
    - 支援 **入境珠海** 與 **出境港澳** 雙向擁堵指數、預計排隊距離及候檢時間
@@ -8,13 +8,16 @@
 2. **香港保安局 Easy Boundary**（`https://www.sb.gov.hk/tc/bwt/status.html?type=outbound`）
    - 直接讀取官方 JSON API（`hzm_tc.json`），精準顯示 **出境 / 入境** 私家車廣場內外輪候分鐘、繁忙等級及金巴參考時間
 3. **香港運輸署出行易 CCTV**（`https://www.hkemobility.gov.hk/tc/traffic-information/live/cctv`）
-   - 實時顯示 `NL184F`（出境客車通關廣場）、`NL206F`（順朗路）及 `NL131F`（入境客車通關廣場）
+   - 實時顯示 `NL184F`（出境客車通關廣場）、`NL206F`（順朗路）、`NL131F`（入境客車通關廣場）及青嶼幹線 / 北大嶼山公路沿途鏡頭
+4. **清遠長隆自駕路線監察**（`https://surl.amap.com/rITlTySsgy5`）
+   - 完整 6 站行程：**灝景灣 → 港珠澳大橋珠海口岸 → 佛山東服務區 → 橫荷服務區 → 鴻福漁港（荷興廣場總店）→ 清遠長隆度假區 A 停車場**
+   - 5 段高速分段監察卡片（含參考距離／車程與一鍵開啟高德實時路況）、香港出發沿途 6 個實時 CCTV（`TC551F`、`TC573F`、`NL128F`、`NL124F`、`NL206F`、`NL184F`）及一鍵跳轉高德 App 完整路線
 
-## 功能特色
-- 方向切換：**北上（港 → 珠）**、**南下（珠 → 港）**、**雙向總覽**
-- 所有實時 CCTV 鏡頭於瀏覽器每 **60 秒** 自動刷新，亦可一鍵「立即刷新」或點擊放大檢視
-- 統一採用香港時間（`HKT / UTC+8`）顯示更新時間及相對新鮮度
-- 數據抓取腳本（`scripts/fetch_data.py`）使用純 Python 標準庫直接呼叫官方 API，無需 Playwright / Chromium，每次執行僅約 3–5 秒
+## 進階功能：自動計算全程高德實時 ETA（可選）
+如需在儀表板自動顯示全程預計車程、預計到達時間（HKT）、高速路費及擁堵路段名稱：
+1. 於高德開放平台申請免費個人 **Web 服務（Web Service）API Key**
+2. 到本儲存庫 **Settings → Secrets and variables → Actions → New repository secret**
+3. 新增 Secret 名稱 `AMAP_API_KEY`，貼上你的 Key 後重新執行一次 workflow 即可自動啟用
 
 ## 本機執行
 ```bash
@@ -22,6 +25,3 @@ python3 scripts/fetch_data.py
 python3 -m http.server 8000
 ```
 然後在瀏覽器開啟 `http://localhost:8000`。
-
-## 手動觸發雲端更新
-前往 GitHub 儲存庫的 **Actions → Update HZMB Data → Run workflow**。

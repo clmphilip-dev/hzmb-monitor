@@ -17,7 +17,7 @@
       <div class="topbar-main">
         <div class="brand">
           <h1>港珠澳大橋口岸即時監察</h1>
-          <p class="brand-sub">珠海口岸車道 · 香港保安局私家車輪候 · 出行易實時 CCTV（NL184F）</p>
+          <p class="brand-sub">珠海口岸車道 · 香港保安局私家車輪候 · 出行易 CCTV（NL184F）· 清遠長隆路線</p>
         </div>
         <div class="controls">
           <button type="button" id="refresh-btn" class="refresh-btn" aria-label="立即刷新所有鏡頭及狀態">
@@ -41,7 +41,7 @@
       </div>
     </header>
 
-    <nav class="tabs" role="tablist" aria-label="過境方向選擇">
+    <nav class="tabs" role="tablist" aria-label="過境方向及路線選擇">
       <button type="button" class="tab-btn" role="tab" id="tab-northbound" data-dir="northbound" aria-selected="true">
         北上（港 → 珠）
         <span class="tab-sub">NL184F · 入境珠海</span>
@@ -50,9 +50,13 @@
         南下（珠 → 港）
         <span class="tab-sub">出境港澳 · NL131F</span>
       </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-trip" data-dir="trip" aria-selected="false">
+        清遠長隆路線
+        <span class="tab-sub">灝景灣 → 珠海 → 清遠</span>
+      </button>
       <button type="button" class="tab-btn" role="tab" id="tab-all" data-dir="all" aria-selected="false">
         雙向總覽
-        <span class="tab-sub">全部狀態與鏡頭</span>
+        <span class="tab-sub">全部口岸狀態</span>
       </button>
     </nav>
 
@@ -65,6 +69,7 @@
         <a class="source-chip" href="https://traffic-info.gzazhka.com:5015/#/" target="_blank" rel="noopener noreferrer">珠海口岸車道官網 ↗</a>
         <a class="source-chip" href="https://www.sb.gov.hk/tc/bwt/status.html?type=outbound" target="_blank" rel="noopener noreferrer">保安局過關易 Easy Boundary ↗</a>
         <a class="source-chip" href="https://www.hkemobility.gov.hk/tc/traffic-information/live/cctv" target="_blank" rel="noopener noreferrer">運輸署出行易 CCTV ↗</a>
+        <a class="source-chip" href="https://surl.amap.com/rITlTySsgy5" target="_blank" rel="noopener noreferrer">高德清遠長隆路線 ↗</a>
       </div>
       <div>
         資料來源：港珠澳大橋珠海口岸官方服務 · 香港保安局 Easy Boundary · 香港運輸署開放數據（所有實時鏡頭每 60 秒自動刷新；口岸指數由 GitHub Actions 定時更新）。

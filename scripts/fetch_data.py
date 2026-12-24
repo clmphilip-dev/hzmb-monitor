@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
 """
-Fetch real-time HZMB border status and camera metadata using direct official APIs
-with zero external Python dependencies (pure stdlib + openssl):
+Fetch real-time HZMB border status, camera metadata, and optional Amap trip ETA
+using direct official APIs with zero external Python dependencies (pure stdlib + openssl):
 1. Zhuhai Port official API (POST /web/api/getCongestionInfo) — both Inbound & Outbound
 2. HK Security Bureau Easy Boundary JSON API (/bwt/json/hzm_tc.json) — both Departure & Arrival
 3. Downloads fallback Zhuhai camera snapshots in case port :5015 is blocked on a viewer's network
+4. Optional Amap v5 Driving Direction API when AMAP_API_KEY env var is configured
 """
 
 import base64
 import json
+import os
 import subprocess
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 HKT = timezone(timedelta(hours=8))
 OUTPUT = Path("data.json")
@@ -96,8 +98,91 @@ SB_STATUS_MAP = {
     0: ("暫無數據", "unknown"),
 }
 
+# Custom Amap road trip: 灝景灣 -> HZMB -> 佛山東 -> 橫荷 -> 鴻福漁港 -> 清遠長隆度假區 A 停車場
+TRIP_SHARE_URL = "https://surl.amap.com/rITlTySsgy5"
+TRIP_STOPS = [
+    {
+        "id": "origin",
+        "role": "起點",
+        "name": "灝景灣",
+        "short": "灝景灣",
+        "region": "香港青衣",
+        "lat": 22.359372,
+        "lon": 114.111701,
+    },
+    {
+        "id": "zhuhai_port",
+        "role": "途經 1",
+        "name": "港珠澳大橋珠海公路口岸",
+        "short": "珠海口岸",
+        "region": "珠海",
+        "lat": 22.204792,
+        "lon": 113.581198,
+    },
+    {
+        "id": "foshan_east",
+        "role": "途經 2",
+        "name": "佛山東服務區（廣州繞城高速三水方向）",
+        "short": "佛山東服務區",
+        "region": "佛山",
+        "lat": 22.842369,
+        "lon": 113.164916,
+    },
+    {
+        "id": "henghe",
+        "role": "途經 3",
+        "name": "橫荷服務區（許廣高速許昌方向）",
+        "short": "橫荷服務區",
+        "region": "清遠",
+        "lat": 23.619086,
+        "lon": 113.042760,
+    },
+    {
+        "id": "hongfu",
+        "role": "途經 4",
+        "name": "鴻福漁港（荷興廣場總店）",
+        "short": "鴻福漁港",
+        "region": "清遠",
+        "lat": 23.655502,
+        "lon": 113.050151,
+    },
+    {
+        "id": "destination",
+        "role": "終點",
+        "name": "清遠長隆度假區 A 停車場",
+        "short": "清遠長隆 A 停車場",
+        "region": "清遠",
+        "lat": 23.581714,
+        "lon": 113.158569,
+    },
+]
 
-def http_request(url: str, method: str = "GET", body: bytes | None = None, content_type: str | None = None, timeout: int = 20) -> bytes:
+HK_PORT_COORD = {"name": "港珠澳大橋香港口岸", "lat": 22.316300, "lon": 113.951000}
+
+
+def build_amap_dir_url(fname: str, flat: float, flon: float, dname: str, dlat: float, dlon: float) -> str:
+    params = urlencode(
+        {
+            "fname": fname,
+            "flat": f"{flat:.6f}",
+            "flon": f"{flon:.6f}",
+            "dname": dname,
+            "dlat": f"{dlat:.6f}",
+            "dlon": f"{dlon:.6f}",
+            "type": "0",
+            "policy": "1",
+        }
+    )
+    return f"https://www.amap.com/ssr/dir?{params}"
+
+
+def http_request(
+    url: str,
+    method: str = "GET",
+    body: bytes | None = None,
+    content_type: str | None = None,
+    timeout: int = 20,
+) -> bytes:
     headers = {"User-Agent": USER_AGENT}
     if content_type:
         headers["Content-Type"] = content_type
@@ -238,9 +323,7 @@ def fetch_zhuhai() -> dict:
             ),
         )
 
-        # Download camera snapshots concurrently for speed
-        def probe_cam(item):
-            cam = item
+        def probe_cam(cam):
             cid = cam.get("cid", "")
             img_path = cam.get("image", "")
             if not cid:
@@ -285,7 +368,6 @@ def fetch_zhuhai() -> dict:
             "cameras": cameras,
         }
 
-    # Remove stale legacy zhuhai_1..4.jpg files if present
     for legacy in ("zhuhai_1.jpg", "zhuhai_2.jpg", "zhuhai_3.jpg", "zhuhai_4.jpg"):
         p = IMAGES_DIR / legacy
         if p.exists():
@@ -388,6 +470,244 @@ def build_hk_cctv() -> list:
     ]
 
 
+def build_route_hk_cctv() -> list:
+    """Verified live HK Transport Dept cameras along 灝景灣 (Tsing Yi) -> HZMB."""
+    return [
+        {
+            "id": "TC551F",
+            "name": "汲水門橋",
+            "road": "青嶼幹線（青衣出發往大嶼山）",
+            "url": "https://tdcctv.data.one.gov.hk/TC551F.JPG",
+        },
+        {
+            "id": "TC573F",
+            "name": "青嶼幹線近收費廣場",
+            "road": "青嶼幹線往北大嶼山公路",
+            "url": "https://tdcctv.data.one.gov.hk/TC573F.JPG",
+        },
+        {
+            "id": "NL128F",
+            "name": "北大嶼山公路近東涌",
+            "road": "北大嶼山公路（西行往機場 / 口岸）",
+            "url": "https://tdcctv.data.one.gov.hk/NL128F.JPG",
+        },
+        {
+            "id": "NL124F",
+            "name": "北大嶼山公路近小蠔灣",
+            "road": "北大嶼山公路（西行）",
+            "url": "https://tdcctv.data.one.gov.hk/NL124F.JPG",
+        },
+        {
+            "id": "NL206F",
+            "name": "順朗路近北大嶼山公路",
+            "road": "順朗路往港珠澳大橋香港口岸",
+            "url": "https://tdcctv.data.one.gov.hk/NL206F.JPG",
+        },
+        {
+            "id": "NL184F",
+            "name": "香港口岸出境客車通關廣場",
+            "road": "港珠澳大橋香港口岸（北上出境）",
+            "url": "https://tdcctv.data.one.gov.hk/NL184F.JPG",
+        },
+    ]
+
+
+def query_amap_driving(
+    api_key: str,
+    origin: tuple[float, float],
+    destination: tuple[float, float],
+    waypoints: list[tuple[float, float]] | None = None,
+) -> dict:
+    """Call Amap Web Service Driving Direction API v5 with real-time traffic (tmcs & cost)."""
+    params = {
+        "key": api_key,
+        "origin": f"{origin[1]:.6f},{origin[0]:.6f}",
+        "destination": f"{destination[1]:.6f},{destination[0]:.6f}",
+        "strategy": "32",
+        "show_fields": "cost,tmcs",
+    }
+    if waypoints:
+        params["waypoints"] = ";".join(f"{lon:.6f},{lat:.6f}" for lat, lon in waypoints)
+
+    url = f"https://restapi.amap.com/v5/direction/driving?{urlencode(params)}"
+    payload = json.loads(http_request(url, timeout=20).decode("utf-8"))
+    if payload.get("status") != "1":
+        raise RuntimeError(f"Amap API error: {payload.get('info')} ({payload.get('infocode')})")
+
+    paths = (payload.get("route") or {}).get("paths") or []
+    if not paths:
+        raise RuntimeError("Amap API returned no paths")
+
+    path = paths[0]
+    cost = path.get("cost") or {}
+    duration_sec = int(float(cost.get("duration") or 0))
+    distance_m = int(float(path.get("distance") or 0))
+    tolls_cny = int(float(cost.get("tolls") or 0))
+    traffic_lights = int(float(cost.get("traffic_lights") or 0))
+
+    slow_m = 0
+    jam_m = 0
+    severe_m = 0
+    jammed_roads = []
+    seen_roads = set()
+
+    for step in path.get("steps") or []:
+        road_name = (step.get("road_name") or "").strip()
+        for tmc in step.get("tmcs") or []:
+            st = tmc.get("tmc_status") or ""
+            d = int(float(tmc.get("tmc_distance") or 0))
+            if st == "缓行":
+                slow_m += d
+            elif st == "拥堵":
+                jam_m += d
+                if road_name and road_name not in seen_roads:
+                    seen_roads.add(road_name)
+                    jammed_roads.append(road_name)
+            elif st == "严重拥堵":
+                severe_m += d
+                if road_name and road_name not in seen_roads:
+                    seen_roads.add(road_name)
+                    jammed_roads.append(road_name)
+
+    if severe_m >= 500 or jam_m >= 3000:
+        severity, status_label = "heavy", "局部擁堵"
+    elif jam_m >= 800 or slow_m >= 4000:
+        severity, status_label = "busy", "部分緩行"
+    elif slow_m >= 1000:
+        severity, status_label = "moderate", "輕微緩行"
+    else:
+        severity, status_label = "normal", "全線暢通"
+
+    return {
+        "duration_min": max(1, round(duration_sec / 60)),
+        "distance_km": round(distance_m / 1000, 1),
+        "tolls_cny": tolls_cny,
+        "traffic_lights": traffic_lights,
+        "slow_km": round(slow_m / 1000, 1),
+        "jam_km": round((jam_m + severe_m) / 1000, 1),
+        "jammed_roads": jammed_roads[:5],
+        "severity": severity,
+        "status_label": status_label,
+    }
+
+
+def build_trip_route(now_dt: datetime) -> dict:
+    """Build the Qingyuan Chimelong route monitor payload (+ live Amap metrics if AMAP_API_KEY is set)."""
+    stops = TRIP_STOPS
+    s_origin, s_zh, s_fs, s_hh, s_hf, s_dest = stops
+
+    leg_defs = [
+        {
+            "id": "hk_to_port",
+            "badge": "第 1 段 · 香港段",
+            "title": "灝景灣 → 港珠澳大橋香港口岸",
+            "highway": "青嶼幹線 · 北大嶼山公路 · 順朗路",
+            "baseline_km": 23.8,
+            "baseline_min": 27,
+            "from": {"name": s_origin["name"], "lat": s_origin["lat"], "lon": s_origin["lon"]},
+            "to": HK_PORT_COORD,
+        },
+        {
+            "id": "zh_to_foshan",
+            "badge": "第 2 段 · 珠佛高速段",
+            "title": "珠海口岸 → 佛山東服務區",
+            "highway": "廣澳高速 · 廣州繞城高速（三水方向）",
+            "baseline_km": 104.8,
+            "baseline_min": 82,
+            "from": {"name": s_zh["name"], "lat": s_zh["lat"], "lon": s_zh["lon"]},
+            "to": {"name": s_fs["name"], "lat": s_fs["lat"], "lon": s_fs["lon"]},
+        },
+        {
+            "id": "foshan_to_henghe",
+            "badge": "第 3 段 · 廣清高速段",
+            "title": "佛山東服務區 → 橫荷服務區",
+            "highway": "許廣高速（許昌方向 / 廣清段）",
+            "baseline_km": 109.1,
+            "baseline_min": 84,
+            "from": {"name": s_fs["name"], "lat": s_fs["lat"], "lon": s_fs["lon"]},
+            "to": {"name": s_hh["name"], "lat": s_hh["lat"], "lon": s_hh["lon"]},
+        },
+        {
+            "id": "henghe_to_hongfu",
+            "badge": "第 4 段 · 餐飲段",
+            "title": "橫荷服務區 → 鴻福漁港（荷興廣場總店）",
+            "highway": "清遠市區路段",
+            "baseline_km": 7.3,
+            "baseline_min": 10,
+            "from": {"name": s_hh["name"], "lat": s_hh["lat"], "lon": s_hh["lon"]},
+            "to": {"name": s_hf["name"], "lat": s_hf["lat"], "lon": s_hf["lon"]},
+        },
+        {
+            "id": "hongfu_to_chimelong",
+            "badge": "第 5 段 · 終點段",
+            "title": "鴻福漁港 → 清遠長隆度假區 A 停車場",
+            "highway": "清遠長隆大道 / 磁浮周邊路段",
+            "baseline_km": 21.4,
+            "baseline_min": 31,
+            "from": {"name": s_hf["name"], "lat": s_hf["lat"], "lon": s_hf["lon"]},
+            "to": {"name": s_dest["name"], "lat": s_dest["lat"], "lon": s_dest["lon"]},
+        },
+    ]
+
+    api_key = os.environ.get("AMAP_API_KEY", "").strip()
+    amap_live = {"enabled": False, "error": None, "total": None}
+
+    legs = []
+    for leg in leg_defs:
+        leg_out = {
+            "id": leg["id"],
+            "badge": leg["badge"],
+            "title": leg["title"],
+            "highway": leg["highway"],
+            "baseline_km": leg["baseline_km"],
+            "baseline_min": leg["baseline_min"],
+            "amap_url": build_amap_dir_url(
+                leg["from"]["name"],
+                leg["from"]["lat"],
+                leg["from"]["lon"],
+                leg["to"]["name"],
+                leg["to"]["lat"],
+                leg["to"]["lon"],
+            ),
+            "live": None,
+        }
+        if api_key:
+            try:
+                leg_out["live"] = query_amap_driving(
+                    api_key,
+                    (leg["from"]["lat"], leg["from"]["lon"]),
+                    (leg["to"]["lat"], leg["to"]["lon"]),
+                )
+            except Exception as exc:
+                print(f"[amap] leg {leg['id']} failed: {exc}")
+        legs.append(leg_out)
+
+    if api_key:
+        try:
+            total = query_amap_driving(
+                api_key,
+                (s_origin["lat"], s_origin["lon"]),
+                (s_dest["lat"], s_dest["lon"]),
+                waypoints=[(s["lat"], s["lon"]) for s in stops[1:-1]],
+            )
+            eta_dt = now_dt + timedelta(minutes=total["duration_min"])
+            total["eta_clock_hkt"] = eta_dt.strftime("%H:%M")
+            amap_live = {"enabled": True, "error": None, "total": total}
+        except Exception as exc:
+            print(f"[amap] total route query failed: {exc}")
+            amap_live = {"enabled": False, "error": str(exc), "total": None}
+
+    return {
+        "name": "灝景灣 → 港珠澳大橋 → 清遠長隆",
+        "subtitle": "途經港珠澳大橋珠海口岸 · 佛山東服務區 · 橫荷服務區 · 鴻福漁港",
+        "share_url": TRIP_SHARE_URL,
+        "stops": stops,
+        "legs": legs,
+        "hk_cctv": build_route_hk_cctv(),
+        "amap_live": amap_live,
+    }
+
+
 def main():
     now_dt = datetime.now(HKT)
     now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
@@ -421,6 +741,8 @@ def main():
         errors.append(f"hk_sb: {exc}")
         hk_sb = existing.get("hk_sb") or {}
 
+    trip_route = build_trip_route(now_dt)
+
     data = {
         "updated_at": now_str,
         "updated_iso": now_iso,
@@ -429,6 +751,7 @@ def main():
         "zhuhai": zhuhai,
         "hk_sb": hk_sb,
         "hk_cctv": build_hk_cctv(),
+        "trip_route": trip_route,
         "hkemobility_url": "https://www.hkemobility.gov.hk/tc/traffic-information/live/cctv",
         "errors": errors,
     }
@@ -442,6 +765,7 @@ def main():
     print(f"Zhuhai Outbound: {(zhuhai.get('outbound') or {}).get('level')} ({out_cams} cams)")
     print(f"HK SB Departure: {(hk_sb.get('departure') or {}).get('car_summary')}")
     print(f"HK SB Arrival:   {(hk_sb.get('arrival') or {}).get('car_summary')}")
+    print(f"Trip Route Amap API: {'enabled' if trip_route['amap_live']['enabled'] else 'embed-only (no AMAP_API_KEY)'}")
     if errors:
         print("Warnings:", errors)
 
