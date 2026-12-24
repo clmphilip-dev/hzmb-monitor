@@ -1,18 +1,18 @@
 {
-  "updated_at": "2026-12-24 10:31:36",
-  "updated_iso": "2026-12-24T10:31:36+08:00",
-  "updated_ts": 1798079496,
+  "updated_at": "2026-12-24 10:35:48",
+  "updated_iso": "2026-12-24T10:35:48+08:00",
+  "updated_ts": 1798079748,
   "timezone": "Asia/Hong_Kong (UTC+8)",
   "zhuhai": {
     "source": "https://traffic-info.gzazhka.com:5015/#/",
     "inbound": {
       "route_name": "入境珠海小車道",
-      "state": 4,
-      "level": "輕微繁忙",
-      "severity": "moderate",
-      "queue_m": "約150",
-      "wait_min": "約10",
-      "summary": "排隊約 150 米，候檢約 10 分鐘",
+      "state": 6,
+      "level": "非常擁堵",
+      "severity": "heavy",
+      "queue_m": ">500",
+      "wait_min": ">40",
+      "summary": "排隊超 500 米，候檢超 40 分鐘",
       "cameras": [
         {
           "cid": "ca30a2f7-e5ac-11ed-a2f7-0242ac140004",
@@ -54,7 +54,7 @@
           "distance_m": 500,
           "distance_label": "距查車點約 500 米",
           "zone_level": "red",
-          "is_congested": false,
+          "is_congested": true,
           "live_url": "https://traffic-info.gzazhka.com:5015/action/imageResize?cid=d1c6d501-5439-11ee-9501-0242ac140004",
           "fallback_url": "images/zhuhai_in_4.jpg"
         }
@@ -356,9 +356,9 @@
         "tile_traffic": {
           "severity": "moderate",
           "status_label": "輕微緩行",
-          "green_pct": 93.4,
-          "yellow_pct": 4.4,
-          "red_pct": 2.3,
+          "green_pct": 95.5,
+          "yellow_pct": 2.6,
+          "red_pct": 1.9,
           "source": "amap_traffic_tile"
         },
         "live": null
