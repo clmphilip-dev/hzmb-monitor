@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-24 10:35:48",
-  "updated_iso": "2026-12-24T10:35:48+08:00",
-  "updated_ts": 1798079748,
+  "updated_at": "2026-12-24 10:49:16",
+  "updated_iso": "2026-12-24T10:49:16+08:00",
+  "updated_ts": 1798080556,
   "timezone": "Asia/Hong_Kong (UTC+8)",
   "zhuhai": {
     "source": "https://traffic-info.gzazhka.com:5015/#/",
@@ -139,7 +139,7 @@
     }
   },
   "hk_sb": {
-    "updated_at": "2026-12-24 10:30:00",
+    "updated_at": "2026-12-24 10:45:00",
     "open_hours": "運作時間：24小時",
     "departure": {
       "car": {
@@ -356,9 +356,9 @@
         "tile_traffic": {
           "severity": "moderate",
           "status_label": "輕微緩行",
-          "green_pct": 95.5,
-          "yellow_pct": 2.6,
-          "red_pct": 1.9,
+          "green_pct": 94.1,
+          "yellow_pct": 2.7,
+          "red_pct": 3.3,
           "source": "amap_traffic_tile"
         },
         "live": null
@@ -374,8 +374,8 @@
         "tile_traffic": {
           "severity": "normal",
           "status_label": "暢通",
-          "green_pct": 100.0,
-          "yellow_pct": 0.0,
+          "green_pct": 99.8,
+          "yellow_pct": 0.2,
           "red_pct": 0.0,
           "source": "amap_traffic_tile"
         },
@@ -442,6 +442,140 @@
         "name": "香港口岸出境客車通關廣場",
         "road": "港珠澳大橋香港口岸（北上出境）",
         "url": "https://tdcctv.data.one.gov.hk/NL184F.JPG"
+      }
+    ],
+    "amap_live": {
+      "enabled": false,
+      "error": null,
+      "total": null
+    }
+  },
+  "return_route": {
+    "name": "清遠新世界酒店 → 港珠澳大橋 → 灝景灣",
+    "subtitle": "回程途經佛山東服務區（南沙方向）· 港珠澳大橋珠海口岸",
+    "share_url": "https://surl.amap.com/Jh3877s23Si",
+    "overall_severity": "moderate",
+    "overall_label": "大致暢通（局部輕微緩行）",
+    "baseline_total_km": 291,
+    "baseline_total_min": 245,
+    "stops": [
+      {
+        "id": "origin",
+        "role": "起點",
+        "name": "清遠新世界酒店",
+        "short": "清遠新世界酒店",
+        "region": "清遠清新",
+        "lat": 23.616551,
+        "lon": 112.792145
+      },
+      {
+        "id": "foshan_east_ns",
+        "role": "途經 1",
+        "name": "佛山東服務區（廣州繞城高速南沙方向）",
+        "short": "佛山東服務區（南沙方向）",
+        "region": "佛山",
+        "lat": 22.840974,
+        "lon": 113.164969
+      },
+      {
+        "id": "zhuhai_port",
+        "role": "途經 2",
+        "name": "港珠澳大橋珠海公路口岸",
+        "short": "珠海口岸",
+        "region": "珠海",
+        "lat": 22.204792,
+        "lon": 113.581198
+      },
+      {
+        "id": "destination",
+        "role": "終點",
+        "name": "灝景灣",
+        "short": "灝景灣",
+        "region": "香港青衣",
+        "lat": 22.359372,
+        "lon": 114.1117
+      }
+    ],
+    "legs": [
+      {
+        "id": "hotel_to_foshan",
+        "badge": "第 1 段 · 清遠 → 佛山高速段",
+        "title": "清遠新世界酒店 → 佛山東服務區（南沙方向）",
+        "highway": "許廣高速 / 汕湛高速 · 廣州繞城高速（南沙方向）",
+        "baseline_km": 122.6,
+        "baseline_min": 105,
+        "amap_url": "https://www.amap.com/ssr/dir?fname=%E6%B8%85%E9%81%A0%E6%96%B0%E4%B8%96%E7%95%8C%E9%85%92%E5%BA%97&flat=23.616551&flon=112.792145&dname=%E4%BD%9B%E5%B1%B1%E6%9D%B1%E6%9C%8D%E5%8B%99%E5%8D%80%EF%BC%88%E5%BB%A3%E5%B7%9E%E7%B9%9E%E5%9F%8E%E9%AB%98%E9%80%9F%E5%8D%97%E6%B2%99%E6%96%B9%E5%90%91%EF%BC%89&dlat=22.840974&dlon=113.164969&type=0&policy=1",
+        "tile_traffic": {
+          "severity": "normal",
+          "status_label": "暢通",
+          "green_pct": 100.0,
+          "yellow_pct": 0.0,
+          "red_pct": 0.0,
+          "source": "amap_traffic_tile"
+        },
+        "live": null
+      },
+      {
+        "id": "foshan_to_zhuhai",
+        "badge": "第 2 段 · 佛山 → 珠海高速段",
+        "title": "佛山東服務區（南沙方向）→ 港珠澳大橋珠海口岸",
+        "highway": "廣州繞城高速 · 廣澳高速往珠海口岸",
+        "baseline_km": 103.7,
+        "baseline_min": 81,
+        "amap_url": "https://www.amap.com/ssr/dir?fname=%E4%BD%9B%E5%B1%B1%E6%9D%B1%E6%9C%8D%E5%8B%99%E5%8D%80%EF%BC%88%E5%BB%A3%E5%B7%9E%E7%B9%9E%E5%9F%8E%E9%AB%98%E9%80%9F%E5%8D%97%E6%B2%99%E6%96%B9%E5%90%91%EF%BC%89&flat=22.840974&flon=113.164969&dname=%E6%B8%AF%E7%8F%A0%E6%BE%B3%E5%A4%A7%E6%A9%8B%E7%8F%A0%E6%B5%B7%E5%85%AC%E8%B7%AF%E5%8F%A3%E5%B2%B8&dlat=22.204792&dlon=113.581198&type=0&policy=1",
+        "tile_traffic": {
+          "severity": "moderate",
+          "status_label": "輕微緩行",
+          "green_pct": 93.6,
+          "yellow_pct": 3.4,
+          "red_pct": 3.0,
+          "source": "amap_traffic_tile"
+        },
+        "live": null
+      },
+      {
+        "id": "hkport_to_home",
+        "badge": "第 3 段 · 香港回程段",
+        "title": "港珠澳大橋香港口岸 → 灝景灣",
+        "highway": "順朗路 · 北大嶼山公路 · 青嶼幹線（東行）",
+        "baseline_km": 22.4,
+        "baseline_min": 24,
+        "amap_url": "https://www.amap.com/ssr/dir?fname=%E6%B8%AF%E7%8F%A0%E6%BE%B3%E5%A4%A7%E6%A9%8B%E9%A6%99%E6%B8%AF%E5%8F%A3%E5%B2%B8&flat=22.316300&flon=113.951000&dname=%E7%81%9D%E6%99%AF%E7%81%A3&dlat=22.359372&dlon=114.111700&type=0&policy=1",
+        "tile_traffic": {
+          "severity": "normal",
+          "status_label": "暢通",
+          "green_pct": 99.6,
+          "yellow_pct": 0.4,
+          "red_pct": 0.0,
+          "source": "amap_traffic_tile"
+        },
+        "live": null
+      }
+    ],
+    "hk_cctv": [
+      {
+        "id": "NL131F",
+        "name": "香港口岸入境客車通關廣場",
+        "road": "港珠澳大橋香港口岸（回港入境）",
+        "url": "https://tdcctv.data.one.gov.hk/NL131F.JPG"
+      },
+      {
+        "id": "NL206F",
+        "name": "順朗路近北大嶼山公路",
+        "road": "順朗路接駁北大嶼山公路",
+        "url": "https://tdcctv.data.one.gov.hk/NL206F.JPG"
+      },
+      {
+        "id": "NL128F",
+        "name": "北大嶼山公路近東涌",
+        "road": "北大嶼山公路（東行往市區 / 青衣）",
+        "url": "https://tdcctv.data.one.gov.hk/NL128F.JPG"
+      },
+      {
+        "id": "TC551F",
+        "name": "汲水門橋",
+        "road": "青嶼幹線（回青衣 / 灝景灣）",
+        "url": "https://tdcctv.data.one.gov.hk/TC551F.JPG"
       }
     ],
     "amap_live": {

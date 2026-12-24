@@ -1,10 +1,18 @@
 (() => {
   const REFRESH_INTERVAL_SEC = 60;
   const STORAGE_KEY = "hzmb_monitor_direction";
+  const PAGE_MODE = document.body?.dataset?.pageMode || "";
+  const HASH_DIR = (window.location.hash || "").replace(/^#/, "");
+  const VALID_DIRS = new Set(["northbound", "southbound", "trip", "return", "all"]);
 
   let state = {
     data: null,
-    direction: localStorage.getItem(STORAGE_KEY) || "northbound",
+    direction:
+      PAGE_MODE === "return"
+        ? "return"
+        : VALID_DIRS.has(HASH_DIR)
+          ? HASH_DIR
+          : localStorage.getItem(STORAGE_KEY) || "northbound",
     countdown: REFRESH_INTERVAL_SEC,
     imgStamp: Date.now(),
     lightboxCam: null,
@@ -336,16 +344,56 @@
     return h > 0 ? `${h} 小時 ${rem} 分` : `${rem} 分鐘`;
   }
 
-  function renderTrip(data) {
-    const trip = data.trip_route;
-    if (!trip) {
-      return '<div class="card empty-state">暫未載入路線資料，請點擊「立即刷新」。</div>';
+  function renderRouteLegRow(leg, stepNum) {
+    const live = leg.live;
+    const tile = leg.tile_traffic;
+    const eff = live || tile;
+    const sev = eff?.severity || "unknown";
+    const label = eff?.status_label || "參考";
+
+    const durationText = live
+      ? formatDuration(live.duration_min)
+      : `約 ${formatDuration(leg.baseline_min)}`;
+    const distText = live ? `${live.distance_km} km` : `${Math.round(leg.baseline_km)} km`;
+    const extraText = live?.jammed_roads?.length
+      ? `擁堵：${live.jammed_roads.join("、")}`
+      : live
+        ? `路費 ¥${live.tolls_cny}`
+        : leg.highway;
+
+    let barHtml = "";
+    if (tile && tile.green_pct != null) {
+      barHtml = `
+        <div class="route-traffic-bar" title="暢通 ${esc(tile.green_pct)}% · 緩行 ${esc(tile.yellow_pct)}% · 擁堵 ${esc(tile.red_pct)}%">
+          <div class="bar-green" style="width:${esc(tile.green_pct)}%"></div>
+          <div class="bar-yellow" style="width:${esc(tile.yellow_pct)}%"></div>
+          <div class="bar-red" style="width:${esc(tile.red_pct)}%"></div>
+        </div>`;
     }
 
-    const legs = trip.legs || [];
+    return `
+      <div class="route-row">
+        <div class="route-row-main">
+          <div class="route-row-left">
+            <span class="route-step-dot">${esc(stepNum)}</span>
+            <div>
+              <div class="route-row-title">${esc(leg.title)}</div>
+              <div class="route-row-sub">${esc(extraText)}</div>
+            </div>
+          </div>
+          <div class="route-row-right">
+            <span>${esc(durationText)} · ${esc(distText)}</span>
+            <span class="badge ${badgeClass(sev)}">${esc(label)}</span>
+            <a class="section-link" href="${esc(leg.amap_url)}" target="_blank" rel="noopener noreferrer">高德 ↗</a>
+          </div>
+        </div>
+        ${barHtml}
+      </div>`;
+  }
+
+  function renderTripSummaryCard(trip) {
     const amapLive = trip.amap_live || {};
     const total = amapLive.total;
-
     const overallSeverity = amapLive.enabled && total ? total.severity : trip.overall_severity || "normal";
     const overallLabel = amapLive.enabled && total ? total.status_label : trip.overall_label || "暢通";
 
@@ -357,61 +405,42 @@
           <span>預計到達 <strong>${esc(total.eta_clock_hkt || "--")} HKT</strong></span>
           <span>高速路費約 <strong>¥${esc(total.tolls_cny)}</strong></span>`
         : `
-          <span>總路程約 <strong>${esc(trip.baseline_total_km || 308)} km</strong></span>
-          <span>常規車程約 <strong>${esc(formatDuration(trip.baseline_total_min || 270))}</strong>（含港珠澳大橋，不含通關排隊）</span>
+          <span>總路程約 <strong>${esc(trip.baseline_total_km || 300)} km</strong></span>
+          <span>常規車程約 <strong>${esc(formatDuration(trip.baseline_total_min || 250))}</strong>（含港珠澳大橋，不含通關排隊）</span>
           <span>路況來源：<strong>高德實時路況</strong></span>`;
 
-    function renderLegRow(leg, stepNum) {
-      const live = leg.live;
-      const tile = leg.tile_traffic;
-      const eff = live || tile;
-      const sev = eff?.severity || "unknown";
-      const label = eff?.status_label || "參考";
-
-      const durationText = live
-        ? formatDuration(live.duration_min)
-        : `約 ${formatDuration(leg.baseline_min)}`;
-      const distText = live ? `${live.distance_km} km` : `${Math.round(leg.baseline_km)} km`;
-      const extraText = live?.jammed_roads?.length
-        ? `擁堵：${live.jammed_roads.join("、")}`
-        : live
-          ? `路費 ¥${live.tolls_cny}`
-          : leg.highway;
-
-      let barHtml = "";
-      if (tile && tile.green_pct != null) {
-        barHtml = `
-          <div class="route-traffic-bar" title="暢通 ${esc(tile.green_pct)}% · 緩行 ${esc(tile.yellow_pct)}% · 擁堵 ${esc(tile.red_pct)}%">
-            <div class="bar-green" style="width:${esc(tile.green_pct)}%"></div>
-            <div class="bar-yellow" style="width:${esc(tile.yellow_pct)}%"></div>
-            <div class="bar-red" style="width:${esc(tile.red_pct)}%"></div>
-          </div>`;
-      }
-
-      return `
-        <div class="route-row">
-          <div class="route-row-main">
-            <div class="route-row-left">
-              <span class="route-step-dot">${esc(stepNum)}</span>
-              <div>
-                <div class="route-row-title">${esc(leg.title)}</div>
-                <div class="route-row-sub">${esc(extraText)}</div>
+    return `
+      <section class="section-block">
+        <article class="card">
+          <div class="trip-hero">
+            <div>
+              <div class="trip-hero-title">
+                <h2 class="card-title" style="font-size:1.08rem;">${esc(trip.name)}</h2>
+                <span class="badge ${badgeClass(overallSeverity)}">${esc(overallLabel)}</span>
               </div>
+              <div class="card-subtitle">${esc(trip.subtitle)}</div>
             </div>
-            <div class="route-row-right">
-              <span>${esc(durationText)} · ${esc(distText)}</span>
-              <span class="badge ${badgeClass(sev)}">${esc(label)}</span>
-              <a class="section-link" href="${esc(leg.amap_url)}" target="_blank" rel="noopener noreferrer">高德 ↗</a>
-            </div>
+            <a class="primary-link-btn" href="${esc(trip.share_url)}" target="_blank" rel="noopener noreferrer">
+              高德導航 ↗
+            </a>
           </div>
-          ${barHtml}
-        </div>`;
+          <div class="trip-summary-line">${summaryLine}</div>
+        </article>
+      </section>`;
+  }
+
+  function renderTrip(data) {
+    const trip = data.trip_route;
+    if (!trip) {
+      return '<div class="card empty-state">暫未載入去程路線資料，請點擊「立即刷新」。</div>';
     }
 
+    const legs = trip.legs || [];
     const hkCar = data.hk_sb?.departure?.car;
     const hkSummary = data.hk_sb?.departure?.car_summary || "--";
     const zhIn = data.zhuhai?.inbound;
     const zhSev = zhIn?.severity || "unknown";
+
     const borderRowHtml = `
       <div class="route-row is-border">
         <div class="route-row-main">
@@ -431,36 +460,20 @@
       </div>`;
 
     const rowsHtml = [
-      legs[0] ? renderLegRow(legs[0], "1") : "",
+      legs[0] ? renderRouteLegRow(legs[0], "1") : "",
       borderRowHtml,
-      legs[1] ? renderLegRow(legs[1], "2") : "",
-      legs[2] ? renderLegRow(legs[2], "3") : "",
-      legs[3] ? renderLegRow(legs[3], "4") : "",
-      legs[4] ? renderLegRow(legs[4], "5") : "",
+      legs[1] ? renderRouteLegRow(legs[1], "2") : "",
+      legs[2] ? renderRouteLegRow(legs[2], "3") : "",
+      legs[3] ? renderRouteLegRow(legs[3], "4") : "",
+      legs[4] ? renderRouteLegRow(legs[4], "5") : "",
     ].join("");
 
     return `
-      <section class="section-block">
-        <article class="card">
-          <div class="trip-hero">
-            <div>
-              <div class="trip-hero-title">
-                <h2 class="card-title" style="font-size:1.08rem;">${esc(trip.name)}</h2>
-                <span class="badge ${badgeClass(overallSeverity)}">${esc(overallLabel)}</span>
-              </div>
-              <div class="card-subtitle">${esc(trip.subtitle)}</div>
-            </div>
-            <a class="primary-link-btn" href="${esc(trip.share_url)}" target="_blank" rel="noopener noreferrer">
-              高德導航 ↗
-            </a>
-          </div>
-          <div class="trip-summary-line">${summaryLine}</div>
-        </article>
-      </section>
+      ${renderTripSummaryCard(trip)}
 
       <section class="section-block">
         <div class="section-header">
-          <h2>全程分段實時路況</h2>
+          <h2>去程分段實時路況</h2>
           <span class="card-subtitle">每 5 分鐘自動偵測高德實時路況</span>
         </div>
         <div class="route-list">${rowsHtml}</div>
@@ -470,6 +483,67 @@
         trip.hk_cctv || [],
         null,
         "香港出發沿途實時 CCTV（青衣 → 港珠澳香港口岸）"
+      )}
+    `;
+  }
+
+  function renderReturnTrip(data) {
+    const trip = data.return_route;
+    if (!trip) {
+      return '<div class="card empty-state">暫未載入回程路線資料，請點擊「立即刷新」。</div>';
+    }
+
+    const legs = trip.legs || [];
+    const zhOut = data.zhuhai?.outbound;
+    const zhSev = zhOut?.severity || "unknown";
+    const hkArrCar = data.hk_sb?.arrival?.car;
+    const hkArrSummary = data.hk_sb?.arrival?.car_summary || "--";
+
+    const borderRowHtml = `
+      <div class="route-row is-border">
+        <div class="route-row-main">
+          <div class="route-row-left">
+            <span class="route-step-dot">關</span>
+            <div>
+              <div class="route-row-title">港珠澳大橋出境及回港通關</div>
+              <div class="route-row-sub">珠海出境：${esc(zhOut?.summary || "--")} · 香港入境私家車：${esc(hkArrSummary)}</div>
+            </div>
+          </div>
+          <div class="route-row-right">
+            <span>過橋約 35 分 · 42 km</span>
+            <span class="badge ${badgeClass(zhSev)}">珠：${esc(zhOut?.level || "--")}</span>
+            <span class="badge ${badgeClass(hkArrCar?.severity)}">港：${esc(hkArrCar?.status_label || "--")}</span>
+          </div>
+        </div>
+      </div>`;
+
+    const rowsHtml = [
+      legs[0] ? renderRouteLegRow(legs[0], "1") : "",
+      legs[1] ? renderRouteLegRow(legs[1], "2") : "",
+      borderRowHtml,
+      legs[2] ? renderRouteLegRow(legs[2], "3") : "",
+    ].join("");
+
+    return `
+      ${renderTripSummaryCard(trip)}
+
+      <section class="section-block">
+        <div class="section-header">
+          <h2>回程分段實時路況</h2>
+          <span class="card-subtitle">每 5 分鐘自動偵測高德實時路況</span>
+        </div>
+        <div class="route-list">${rowsHtml}</div>
+      </section>
+
+      ${renderZhuhaiCamsSection(
+        zhOut,
+        "1. 珠海口岸出境小車道實時快拍（離境回港）"
+      )}
+
+      ${renderHkCctvSection(
+        trip.hk_cctv || [],
+        null,
+        "2. 香港回程沿途實時 CCTV（港珠澳香港口岸 → 青衣灝景灣）"
       )}
     `;
   }
@@ -556,6 +630,8 @@
       els.content.innerHTML = renderSouthbound(data);
     } else if (state.direction === "trip") {
       els.content.innerHTML = renderTrip(data);
+    } else if (state.direction === "return") {
+      els.content.innerHTML = renderReturnTrip(data);
     } else if (state.direction === "all") {
       els.content.innerHTML = renderAll(data);
     } else {

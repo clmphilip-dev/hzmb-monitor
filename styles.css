@@ -187,9 +187,9 @@ body {
   margin-bottom: 18px;
 }
 
-@media (min-width: 680px) {
+@media (min-width: 780px) {
   .tabs {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
   }
 }
 

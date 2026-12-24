@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="清遠回港即時路況監察：清遠新世界酒店 → 佛山東服務區（南沙方向）→ 港珠澳大橋珠海口岸 → 香港口岸 → 灝景灣。">
+  <title>回程即時監察：清遠新世界酒店 → 灝景灣 | HZMB Live Monitor</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1419'/%3E%3Cpath d='M10 42 Q32 16 54 42' stroke='%2338bdf8' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Cline x1='10' y1='44' x2='54' y2='44' stroke='%2322c55e' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page-mode="return">
+  <div class="container">
+    <header class="topbar">
+      <div class="topbar-main">
+        <div class="brand">
+          <h1>回程即時監察：清遠 → 港珠澳大橋 → 灝景灣</h1>
+          <p class="brand-sub">清遠新世界酒店 · 佛山東服務區（南沙方向）· 珠海口岸出境 · 香港入境 CCTV（NL131F）</p>
+        </div>
+        <div class="controls">
+          <a href="index.html" class="refresh-btn" style="text-decoration:none;">← 主監察頁</a>
+          <button type="button" id="refresh-btn" class="refresh-btn" aria-label="立即刷新回程狀態及鏡頭">
+            <svg class="spin-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+            <span>立即刷新</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="meta-strip">
+        <div class="meta-group">
+          <span class="meta-item">狀態更新：<strong id="updated-at">載入中...</strong> <span id="updated-ago"></span></span>
+          <span class="meta-item">保安局時間：<strong id="sb-updated-at">--</strong></span>
+        </div>
+        <div class="meta-group">
+          <span class="meta-item">實時鏡頭：<strong id="refresh-countdown">60 秒後刷新</strong></span>
+        </div>
+      </div>
+    </header>
+
+    <main id="content">
+      <div class="card empty-state">正在載入回程實時路況與口岸鏡頭...</div>
+    </main>
+
+    <footer>
+      <div class="source-links">
+        <a class="source-chip" href="index.html">← 返回主監察頁（去程 / 雙向口岸）</a>
+        <a class="source-chip" href="https://surl.amap.com/Jh3877s23Si" target="_blank" rel="noopener noreferrer">高德回程路線 ↗</a>
+        <a class="source-chip" href="https://traffic-info.gzazhka.com:5015/#/" target="_blank" rel="noopener noreferrer">珠海口岸車道官網 ↗</a>
+        <a class="source-chip" href="https://www.sb.gov.hk/tc/bwt/status.html?type=inbound" target="_blank" rel="noopener noreferrer">保安局入境輪候 ↗</a>
+        <a class="source-chip" href="https://www.hkemobility.gov.hk/tc/traffic-information/live/cctv" target="_blank" rel="noopener noreferrer">運輸署出行易 CCTV ↗</a>
+      </div>
+      <div>
+        資料來源：高德實時路況 · 港珠澳大橋珠海口岸官方服務 · 香港保安局 Easy Boundary · 香港運輸署開放數據（所有實時鏡頭每 60 秒自動刷新；路況及口岸指數每 5 分鐘自動更新）。
+      </div>
+    </footer>
+  </div>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="lightbox-title">
+    <div class="lightbox-inner">
+      <div class="lightbox-head">
+        <div id="lightbox-title" class="lightbox-title">實時鏡頭</div>
+        <div class="lightbox-actions">
+          <button type="button" id="lightbox-refresh" class="refresh-btn">刷新此鏡頭</button>
+          <button type="button" id="lightbox-close" class="refresh-btn">關閉</button>
+        </div>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightbox-img" src="" alt="放大鏡頭畫面" referrerpolicy="no-referrer">
+      </div>
+      <div class="lightbox-foot">
+        <span id="lightbox-meta"></span>
+        <span>按 Esc 或點擊空白處關閉</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

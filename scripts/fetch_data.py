@@ -874,6 +874,209 @@ def build_trip_route(now_dt: datetime) -> dict:
     }
 
 
+def build_return_hk_cctv() -> list:
+    """4 key verified live HK Transport Dept cameras along HZMB HK Port -> 灝景灣 (Tsing Yi)."""
+    return [
+        {
+            "id": "NL131F",
+            "name": "香港口岸入境客車通關廣場",
+            "road": "港珠澳大橋香港口岸（回港入境）",
+            "url": "https://tdcctv.data.one.gov.hk/NL131F.JPG",
+        },
+        {
+            "id": "NL206F",
+            "name": "順朗路近北大嶼山公路",
+            "road": "順朗路接駁北大嶼山公路",
+            "url": "https://tdcctv.data.one.gov.hk/NL206F.JPG",
+        },
+        {
+            "id": "NL128F",
+            "name": "北大嶼山公路近東涌",
+            "road": "北大嶼山公路（東行往市區 / 青衣）",
+            "url": "https://tdcctv.data.one.gov.hk/NL128F.JPG",
+        },
+        {
+            "id": "TC551F",
+            "name": "汲水門橋",
+            "road": "青嶼幹線（回青衣 / 灝景灣）",
+            "url": "https://tdcctv.data.one.gov.hk/TC551F.JPG",
+        },
+    ]
+
+
+def build_return_route(now_dt: datetime) -> dict:
+    """Build the return route monitor payload: 清遠新世界酒店 -> 佛山東服務區(南沙方向) -> 珠海口岸 -> 灝景灣."""
+    return_share_url = "https://surl.amap.com/Jh3877s23Si"
+    stops = [
+        {
+            "id": "origin",
+            "role": "起點",
+            "name": "清遠新世界酒店",
+            "short": "清遠新世界酒店",
+            "region": "清遠清新",
+            "lat": 23.616551,
+            "lon": 112.792145,
+        },
+        {
+            "id": "foshan_east_ns",
+            "role": "途經 1",
+            "name": "佛山東服務區（廣州繞城高速南沙方向）",
+            "short": "佛山東服務區（南沙方向）",
+            "region": "佛山",
+            "lat": 22.840974,
+            "lon": 113.164969,
+        },
+        {
+            "id": "zhuhai_port",
+            "role": "途經 2",
+            "name": "港珠澳大橋珠海公路口岸",
+            "short": "珠海口岸",
+            "region": "珠海",
+            "lat": 22.204792,
+            "lon": 113.581198,
+        },
+        {
+            "id": "destination",
+            "role": "終點",
+            "name": "灝景灣",
+            "short": "灝景灣",
+            "region": "香港青衣",
+            "lat": 22.359372,
+            "lon": 114.111700,
+        },
+    ]
+
+    s_hotel, s_fs, s_zh, s_home = stops
+
+    leg_defs = [
+        {
+            "id": "hotel_to_foshan",
+            "badge": "第 1 段 · 清遠 → 佛山高速段",
+            "title": "清遠新世界酒店 → 佛山東服務區（南沙方向）",
+            "highway": "許廣高速 / 汕湛高速 · 廣州繞城高速（南沙方向）",
+            "baseline_km": 122.6,
+            "baseline_min": 105,
+            "from": {"name": s_hotel["name"], "lat": s_hotel["lat"], "lon": s_hotel["lon"]},
+            "to": {"name": s_fs["name"], "lat": s_fs["lat"], "lon": s_fs["lon"]},
+            "samples": [
+                (23.617, 112.792),
+                (23.420, 112.920),
+                (23.220, 113.020),
+                (23.020, 113.120),
+                (22.841, 113.165),
+            ],
+        },
+        {
+            "id": "foshan_to_zhuhai",
+            "badge": "第 2 段 · 佛山 → 珠海高速段",
+            "title": "佛山東服務區（南沙方向）→ 港珠澳大橋珠海口岸",
+            "highway": "廣州繞城高速 · 廣澳高速往珠海口岸",
+            "baseline_km": 103.7,
+            "baseline_min": 81,
+            "from": {"name": s_fs["name"], "lat": s_fs["lat"], "lon": s_fs["lon"]},
+            "to": {"name": s_zh["name"], "lat": s_zh["lat"], "lon": s_zh["lon"]},
+            "samples": [
+                (22.841, 113.165),
+                (22.680, 113.300),
+                (22.520, 113.430),
+                (22.350, 113.530),
+                (22.205, 113.581),
+            ],
+        },
+        {
+            "id": "hkport_to_home",
+            "badge": "第 3 段 · 香港回程段",
+            "title": "港珠澳大橋香港口岸 → 灝景灣",
+            "highway": "順朗路 · 北大嶼山公路 · 青嶼幹線（東行）",
+            "baseline_km": 22.4,
+            "baseline_min": 24,
+            "from": HK_PORT_COORD,
+            "to": {"name": s_home["name"], "lat": s_home["lat"], "lon": s_home["lon"]},
+            "samples": [(22.316, 113.951), (22.320, 114.000), (22.345, 114.060), (22.359, 114.112)],
+        },
+    ]
+
+    api_key = os.environ.get("AMAP_API_KEY", "").strip()
+    amap_live = {"enabled": False, "error": None, "total": None}
+
+    tile_traffic_map = sample_amap_tile_traffic({leg["id"]: leg["samples"] for leg in leg_defs})
+
+    sev_rank = {"unknown": 0, "normal": 1, "moderate": 2, "busy": 3, "heavy": 4}
+    worst_sev = "normal"
+
+    legs = []
+    for leg in leg_defs:
+        tile_tr = tile_traffic_map.get(leg["id"])
+        leg_out = {
+            "id": leg["id"],
+            "badge": leg["badge"],
+            "title": leg["title"],
+            "highway": leg["highway"],
+            "baseline_km": leg["baseline_km"],
+            "baseline_min": leg["baseline_min"],
+            "amap_url": build_amap_dir_url(
+                leg["from"]["name"],
+                leg["from"]["lat"],
+                leg["from"]["lon"],
+                leg["to"]["name"],
+                leg["to"]["lat"],
+                leg["to"]["lon"],
+            ),
+            "tile_traffic": tile_tr,
+            "live": None,
+        }
+        if api_key:
+            try:
+                leg_out["live"] = query_amap_driving(
+                    api_key,
+                    (leg["from"]["lat"], leg["from"]["lon"]),
+                    (leg["to"]["lat"], leg["to"]["lon"]),
+                )
+            except Exception as exc:
+                print(f"[amap] return leg {leg['id']} failed: {exc}")
+
+        eff_sev = (leg_out["live"] or tile_tr or {}).get("severity", "unknown")
+        if sev_rank.get(eff_sev, 0) > sev_rank.get(worst_sev, 0):
+            worst_sev = eff_sev
+        legs.append(leg_out)
+
+    if api_key:
+        try:
+            total = query_amap_driving(
+                api_key,
+                (s_hotel["lat"], s_hotel["lon"]),
+                (s_home["lat"], s_home["lon"]),
+                waypoints=[(s["lat"], s["lon"]) for s in stops[1:-1]],
+            )
+            eta_dt = now_dt + timedelta(minutes=total["duration_min"])
+            total["eta_clock_hkt"] = eta_dt.strftime("%H:%M")
+            amap_live = {"enabled": True, "error": None, "total": total}
+        except Exception as exc:
+            print(f"[amap] return total query failed: {exc}")
+            amap_live = {"enabled": False, "error": str(exc), "total": None}
+
+    overall_label_map = {
+        "normal": "全線暢通",
+        "moderate": "大致暢通（局部輕微緩行）",
+        "busy": "部分路段緩行",
+        "heavy": "注意局部擁堵",
+    }
+
+    return {
+        "name": "清遠新世界酒店 → 港珠澳大橋 → 灝景灣",
+        "subtitle": "回程途經佛山東服務區（南沙方向）· 港珠澳大橋珠海口岸",
+        "share_url": return_share_url,
+        "overall_severity": worst_sev,
+        "overall_label": overall_label_map.get(worst_sev, "暢通"),
+        "baseline_total_km": 291,
+        "baseline_total_min": 245,
+        "stops": stops,
+        "legs": legs,
+        "hk_cctv": build_return_hk_cctv(),
+        "amap_live": amap_live,
+    }
+
+
 def main():
     now_dt = datetime.now(HKT)
     now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
@@ -908,6 +1111,7 @@ def main():
         hk_sb = existing.get("hk_sb") or {}
 
     trip_route = build_trip_route(now_dt)
+    return_route = build_return_route(now_dt)
 
     data = {
         "updated_at": now_str,
@@ -918,6 +1122,7 @@ def main():
         "hk_sb": hk_sb,
         "hk_cctv": build_hk_cctv(),
         "trip_route": trip_route,
+        "return_route": return_route,
         "hkemobility_url": "https://www.hkemobility.gov.hk/tc/traffic-information/live/cctv",
         "errors": errors,
     }
@@ -931,7 +1136,8 @@ def main():
     print(f"Zhuhai Outbound: {(zhuhai.get('outbound') or {}).get('level')} ({out_cams} cams)")
     print(f"HK SB Departure: {(hk_sb.get('departure') or {}).get('car_summary')}")
     print(f"HK SB Arrival:   {(hk_sb.get('arrival') or {}).get('car_summary')}")
-    print(f"Trip Route Amap API: {'enabled' if trip_route['amap_live']['enabled'] else 'embed-only (no AMAP_API_KEY)'}")
+    print(f"Outbound Trip:   {trip_route['overall_label']}")
+    print(f"Return Trip:     {return_route['overall_label']}")
     if errors:
         print("Warnings:", errors)
 
