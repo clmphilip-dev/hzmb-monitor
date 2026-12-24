@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-12-24 10:49:16",
-  "updated_iso": "2026-12-24T10:49:16+08:00",
-  "updated_ts": 1798080556,
+  "updated_at": "2026-12-24 10:54:12",
+  "updated_iso": "2026-12-24T10:54:12+08:00",
+  "updated_ts": 1798080852,
   "timezone": "Asia/Hong_Kong (UTC+8)",
   "zhuhai": {
     "source": "https://traffic-info.gzazhka.com:5015/#/",
@@ -356,9 +356,9 @@
         "tile_traffic": {
           "severity": "moderate",
           "status_label": "輕微緩行",
-          "green_pct": 94.1,
-          "yellow_pct": 2.7,
-          "red_pct": 3.3,
+          "green_pct": 91.4,
+          "yellow_pct": 4.8,
+          "red_pct": 3.9,
           "source": "amap_traffic_tile"
         },
         "live": null
@@ -526,9 +526,9 @@
         "tile_traffic": {
           "severity": "moderate",
           "status_label": "輕微緩行",
-          "green_pct": 93.6,
-          "yellow_pct": 3.4,
-          "red_pct": 3.0,
+          "green_pct": 93.4,
+          "yellow_pct": 3.2,
+          "red_pct": 3.3,
           "source": "amap_traffic_tile"
         },
         "live": null
