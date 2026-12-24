@@ -1,16 +1,29 @@
 #!/usr/bin/env python3
 """
-Fetch HZMB Zhuhai inbound cameras + HK SB private car minutes.
+Fetch HZMB Zhuhai inbound cameras (download as static files) + HK SB minutes.
 """
 
 import json
 import re
+import requests
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin
 
 OUTPUT = Path("data.json")
+IMAGES_DIR = Path("images")
+IMAGES_DIR.mkdir(exist_ok=True)
 BASE = "https://traffic-info.gzazhka.com:5015"
+
+def download_image(url, filename):
+    try:
+        r = requests.get(url, timeout=30)
+        if r.status_code == 200 and len(r.content) > 1000:
+            (IMAGES_DIR / filename).write_bytes(r.content)
+            return True
+    except Exception as e:
+        print(f"Download failed {filename}: {e}")
+    return False
 
 def fetch_zhuhai_playwright():
     try:
@@ -23,28 +36,25 @@ def fetch_zhuhai_playwright():
         page = browser.new_page()
         page.set_default_timeout(120000)
         page.goto(BASE + "/#/", wait_until="domcontentloaded")
-        page.wait_for_timeout(18000)
+        page.wait_for_timeout(15000)
 
-        # Multiple attempts to switch to inbound and load more
-        for attempt in range(3):
+        # Force load inbound cameras
+        for _ in range(3):
             page.evaluate("""
                 () => {
-                    // Click inbound
                     const all = Array.from(document.querySelectorAll('div, span, a, button'));
-                    const inbound = all.find(el => 
+                    const inbound = all.find(el =>
                         el.innerText && (el.innerText.includes('入境珠海') || el.innerText.includes('GO TO ZHUHAI'))
-                        && el.innerText.length < 30
+                        && el.innerText.length < 40
                     );
                     if (inbound) inbound.click();
-
-                    // Click more
                     const more = all.find(el => el.innerText && el.innerText.trim() === '查看更多');
                     if (more) more.click();
                 }
             """)
             page.wait_for_timeout(6000)
-            page.evaluate("window.scrollBy(0, 500)")
-            page.wait_for_timeout(2000)
+            page.evaluate("window.scrollBy(0, 400)")
+            page.wait_for_timeout(1500)
 
         text = page.inner_text("body")
         level = "未知"
@@ -55,7 +65,8 @@ def fetch_zhuhai_playwright():
         elif "高峰" in text:
             level = "高峰"
 
-        cameras = []
+        # Collect image URLs
+        raw_urls = []
         seen = set()
         for img in page.query_selector_all("img"):
             src = img.get_attribute("src") or ""
@@ -67,14 +78,25 @@ def fetch_zhuhai_playwright():
             if full in seen:
                 continue
             seen.add(full)
-            cid = src.split("cid=")[1].split("&")[0] if "cid=" in src else ""
-            cameras.append({"url": full, "cid": cid, "direction": "入境珠海"})
+            raw_urls.append(full)
 
         browser.close()
+
+        # Download images as static files
+        cameras = []
+        for i, url in enumerate(raw_urls[:6]):
+            fname = f"zhuhai_{i+1}.jpg"
+            if download_image(url, fname):
+                cameras.append({
+                    "url": f"images/{fname}",
+                    "local": True,
+                    "direction": "入境珠海"
+                })
+
         return {
             "level": level,
-            "cameras": cameras[:8],
-            "note": f"入境珠海方向快拍（{len(cameras)} 個）"
+            "cameras": cameras,
+            "note": f"入境珠海方向快拍（已下載 {len(cameras)} 張）"
         }
 
 def fetch_hk_sb_playwright():
@@ -111,7 +133,7 @@ def main():
 
     data = {"updated_at": now, "zhuhai": zhuhai, "hk_sb": hk_sb}
     OUTPUT.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Cameras: {len(zhuhai.get('cameras', []))}")
+    print(f"Downloaded cameras: {len(zhuhai.get('cameras', []))}")
     print(f"HK: {hk_sb.get('private_car')}")
 
 if __name__ == "__main__":
