@@ -729,6 +729,76 @@ def query_amap_driving(
     }
 
 
+def _aggregate_amap_total(
+    legs: list[dict],
+    now_dt: datetime,
+    bridge_km: float = 42.0,
+    bridge_min: int = 35,
+) -> dict:
+    """Combine live Mainland Amap leg metrics with HK/HZMB estimates so HK abroad-quota limits never block totals."""
+    live_legs = [l for l in legs if l.get("live")]
+    if not live_legs:
+        return {"enabled": False, "error": None, "total": None}
+
+    sev_rank = {"unknown": 0, "normal": 1, "moderate": 2, "busy": 3, "heavy": 4}
+    label_map = {
+        "normal": "全線暢通",
+        "moderate": "大致暢通（局部輕微緩行）",
+        "busy": "部分路段緩行",
+        "heavy": "注意局部擁堵",
+    }
+
+    total_min = bridge_min
+    total_km = bridge_km
+    tolls_cny = 0
+    traffic_lights = 0
+    slow_km = 0.0
+    jam_km = 0.0
+    jammed_roads = []
+    seen_roads = set()
+    worst_sev = "normal"
+
+    for leg in legs:
+        live = leg.get("live")
+        if live:
+            total_min += int(live.get("duration_min") or 0)
+            total_km += float(live.get("distance_km") or 0)
+            tolls_cny += int(live.get("tolls_cny") or 0)
+            traffic_lights += int(live.get("traffic_lights") or 0)
+            slow_km += float(live.get("slow_km") or 0)
+            jam_km += float(live.get("jam_km") or 0)
+            for r in live.get("jammed_roads") or []:
+                if r not in seen_roads:
+                    seen_roads.add(r)
+                    jammed_roads.append(r)
+            sev = live.get("severity", "normal")
+        else:
+            total_min += int(leg.get("baseline_min") or 0)
+            total_km += float(leg.get("baseline_km") or 0)
+            sev = (leg.get("tile_traffic") or {}).get("severity", "normal")
+
+        if sev_rank.get(sev, 0) > sev_rank.get(worst_sev, 0):
+            worst_sev = sev
+
+    eta_dt = now_dt + timedelta(minutes=total_min)
+    return {
+        "enabled": True,
+        "error": None,
+        "total": {
+            "duration_min": total_min,
+            "distance_km": round(total_km, 1),
+            "tolls_cny": tolls_cny,
+            "traffic_lights": traffic_lights,
+            "slow_km": round(slow_km, 1),
+            "jam_km": round(jam_km, 1),
+            "jammed_roads": jammed_roads[:5],
+            "severity": worst_sev,
+            "status_label": label_map.get(worst_sev, "暢通"),
+            "eta_clock_hkt": eta_dt.strftime("%H:%M"),
+        },
+    }
+
+
 def build_trip_route(now_dt: datetime) -> dict:
     """Build the Qingyuan Chimelong route monitor payload with live Amap traffic status."""
     stops = TRIP_STOPS
@@ -742,6 +812,7 @@ def build_trip_route(now_dt: datetime) -> dict:
             "highway": "青嶼幹線 · 北大嶼山公路 · 順朗路",
             "baseline_km": 23.8,
             "baseline_min": 27,
+            "skip_amap_api": True,
             "from": {"name": s_origin["name"], "lat": s_origin["lat"], "lon": s_origin["lon"]},
             "to": HK_PORT_COORD,
             "samples": [(22.359, 114.112), (22.345, 114.060), (22.320, 114.000), (22.316, 113.951)],
@@ -793,9 +864,6 @@ def build_trip_route(now_dt: datetime) -> dict:
     ]
 
     api_key = os.environ.get("AMAP_API_KEY", "").strip()
-    amap_live = {"enabled": False, "error": None, "total": None}
-
-    # Always sample live Amap traffic tiles (no API key needed)
     tile_traffic_map = sample_amap_tile_traffic({leg["id"]: leg["samples"] for leg in leg_defs})
 
     sev_rank = {"unknown": 0, "normal": 1, "moderate": 2, "busy": 3, "heavy": 4}
@@ -822,7 +890,7 @@ def build_trip_route(now_dt: datetime) -> dict:
             "tile_traffic": tile_tr,
             "live": None,
         }
-        if api_key:
+        if api_key and not leg.get("skip_amap_api"):
             try:
                 leg_out["live"] = query_amap_driving(
                     api_key,
@@ -837,20 +905,7 @@ def build_trip_route(now_dt: datetime) -> dict:
             worst_sev = eff_sev
         legs.append(leg_out)
 
-    if api_key:
-        try:
-            total = query_amap_driving(
-                api_key,
-                (s_origin["lat"], s_origin["lon"]),
-                (s_dest["lat"], s_dest["lon"]),
-                waypoints=[(s["lat"], s["lon"]) for s in stops[1:-1]],
-            )
-            eta_dt = now_dt + timedelta(minutes=total["duration_min"])
-            total["eta_clock_hkt"] = eta_dt.strftime("%H:%M")
-            amap_live = {"enabled": True, "error": None, "total": total}
-        except Exception as exc:
-            print(f"[amap] total route query failed: {exc}")
-            amap_live = {"enabled": False, "error": str(exc), "total": None}
+    amap_live = _aggregate_amap_total(legs, now_dt)
 
     overall_label_map = {
         "normal": "全線暢通",
@@ -990,6 +1045,7 @@ def build_return_route(now_dt: datetime) -> dict:
             "highway": "順朗路 · 北大嶼山公路 · 青嶼幹線（東行）",
             "baseline_km": 22.4,
             "baseline_min": 24,
+            "skip_amap_api": True,
             "from": HK_PORT_COORD,
             "to": {"name": s_home["name"], "lat": s_home["lat"], "lon": s_home["lon"]},
             "samples": [(22.316, 113.951), (22.320, 114.000), (22.345, 114.060), (22.359, 114.112)],
@@ -997,8 +1053,6 @@ def build_return_route(now_dt: datetime) -> dict:
     ]
 
     api_key = os.environ.get("AMAP_API_KEY", "").strip()
-    amap_live = {"enabled": False, "error": None, "total": None}
-
     tile_traffic_map = sample_amap_tile_traffic({leg["id"]: leg["samples"] for leg in leg_defs})
 
     sev_rank = {"unknown": 0, "normal": 1, "moderate": 2, "busy": 3, "heavy": 4}
@@ -1025,7 +1079,7 @@ def build_return_route(now_dt: datetime) -> dict:
             "tile_traffic": tile_tr,
             "live": None,
         }
-        if api_key:
+        if api_key and not leg.get("skip_amap_api"):
             try:
                 leg_out["live"] = query_amap_driving(
                     api_key,
@@ -1040,20 +1094,7 @@ def build_return_route(now_dt: datetime) -> dict:
             worst_sev = eff_sev
         legs.append(leg_out)
 
-    if api_key:
-        try:
-            total = query_amap_driving(
-                api_key,
-                (s_hotel["lat"], s_hotel["lon"]),
-                (s_home["lat"], s_home["lon"]),
-                waypoints=[(s["lat"], s["lon"]) for s in stops[1:-1]],
-            )
-            eta_dt = now_dt + timedelta(minutes=total["duration_min"])
-            total["eta_clock_hkt"] = eta_dt.strftime("%H:%M")
-            amap_live = {"enabled": True, "error": None, "total": total}
-        except Exception as exc:
-            print(f"[amap] return total query failed: {exc}")
-            amap_live = {"enabled": False, "error": str(exc), "total": None}
+    amap_live = _aggregate_amap_total(legs, now_dt)
 
     overall_label_map = {
         "normal": "全線暢通",
