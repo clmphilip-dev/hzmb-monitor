@@ -482,7 +482,12 @@
       ${renderHkCctvSection(
         trip.hk_cctv || [],
         null,
-        "香港出發沿途實時 CCTV（青衣 → 港珠澳香港口岸）"
+        "1. 香港出發沿途實時 CCTV（青衣 → 港珠澳香港口岸）"
+      )}
+
+      ${renderZhuhaiCamsSection(
+        zhIn,
+        "2. 珠海口岸入境小車道實時快拍（北上過關）"
       )}
     `;
   }
@@ -729,6 +734,12 @@
       els.countdown.textContent = `${state.countdown} 秒後刷新`;
     }
   }, 1000);
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
 
   refreshAll(false);
 })();

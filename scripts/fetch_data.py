@@ -1077,18 +1077,30 @@ def build_return_route(now_dt: datetime) -> dict:
     }
 
 
+def load_existing_seed() -> dict:
+    """Load previous data.json from live GitHub Pages (preferred) or local disk for outage fallback."""
+    live_url = os.environ.get("LIVE_DATA_SEED_URL", "https://clmphilip-dev.github.io/hzmb-monitor/data.json")
+    if live_url:
+        try:
+            raw = http_request(f"{live_url}?t={int(time.time())}", timeout=10)
+            return json.loads(raw.decode("utf-8"))
+        except Exception:
+            pass
+    if OUTPUT.exists():
+        try:
+            return json.loads(OUTPUT.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+
 def main():
     now_dt = datetime.now(HKT)
     now_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
     now_iso = now_dt.isoformat(timespec="seconds")
     now_ts = int(now_dt.timestamp())
 
-    existing = {}
-    if OUTPUT.exists():
-        try:
-            existing = json.loads(OUTPUT.read_text(encoding="utf-8"))
-        except Exception:
-            existing = {}
+    existing = load_existing_seed()
 
     errors = []
 

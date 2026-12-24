@@ -1,0 +1,40 @@
+{
+  "name": "港珠澳大橋口岸即時監察",
+  "short_name": "港珠澳監察",
+  "description": "港珠澳大橋口岸通關狀態、實時車道鏡頭及清遠自駕去程／回程實時路況監察",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f1419",
+  "theme_color": "#0f1419",
+  "lang": "zh-HK",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "去程：清遠長隆",
+      "short_name": "去程路線",
+      "url": "./index.html#trip",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "回程：清遠回港",
+      "short_name": "回程路線",
+      "url": "./return.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
