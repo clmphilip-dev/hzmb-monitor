@@ -10,10 +10,13 @@ using direct official APIs with zero external Python dependencies (pure stdlib +
 
 import base64
 import json
+import math
 import os
+import struct
 import subprocess
 import time
 import urllib.request
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -471,7 +474,7 @@ def build_hk_cctv() -> list:
 
 
 def build_route_hk_cctv() -> list:
-    """Verified live HK Transport Dept cameras along 灝景灣 (Tsing Yi) -> HZMB."""
+    """4 key verified live HK Transport Dept cameras along 灝景灣 (Tsing Yi) -> HZMB."""
     return [
         {
             "id": "TC551F",
@@ -480,22 +483,10 @@ def build_route_hk_cctv() -> list:
             "url": "https://tdcctv.data.one.gov.hk/TC551F.JPG",
         },
         {
-            "id": "TC573F",
-            "name": "青嶼幹線近收費廣場",
-            "road": "青嶼幹線往北大嶼山公路",
-            "url": "https://tdcctv.data.one.gov.hk/TC573F.JPG",
-        },
-        {
             "id": "NL128F",
             "name": "北大嶼山公路近東涌",
             "road": "北大嶼山公路（西行往機場 / 口岸）",
             "url": "https://tdcctv.data.one.gov.hk/NL128F.JPG",
-        },
-        {
-            "id": "NL124F",
-            "name": "北大嶼山公路近小蠔灣",
-            "road": "北大嶼山公路（西行）",
-            "url": "https://tdcctv.data.one.gov.hk/NL124F.JPG",
         },
         {
             "id": "NL206F",
@@ -510,6 +501,153 @@ def build_route_hk_cctv() -> list:
             "url": "https://tdcctv.data.one.gov.hk/NL184F.JPG",
         },
     ]
+
+
+def _deg2tile_px(lat: float, lon: float, z: int) -> tuple[int, int, int, int]:
+    n = 2 ** z
+    xf = (lon + 180.0) / 360.0 * n
+    lat_r = math.radians(lat)
+    yf = (1.0 - math.asinh(math.tan(lat_r)) / math.pi) / 2.0 * n
+    return int(xf), int(yf), int((xf - int(xf)) * 256), int((yf - int(yf)) * 256)
+
+
+def _decode_png(data: bytes):
+    """Minimal pure-stdlib PNG decoder for 8-bit RGB/RGBA/indexed Amap traffic tiles."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("Invalid PNG header")
+    pos = 8
+    w = h = ct = 0
+    idat = bytearray()
+    palette = []
+    trns = b""
+    while pos < len(data):
+        length = struct.unpack(">I", data[pos : pos + 4])[0]
+        ctype = data[pos + 4 : pos + 8]
+        chunk = data[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if ctype == b"IHDR":
+            w, h, _bd, ct = struct.unpack(">IIBB", chunk[:10])
+        elif ctype == b"PLTE":
+            palette = [(chunk[i], chunk[i + 1], chunk[i + 2]) for i in range(0, len(chunk), 3)]
+        elif ctype == b"tRNS":
+            trns = chunk
+        elif ctype == b"IDAT":
+            idat.extend(chunk)
+        elif ctype == b"IEND":
+            break
+    raw = zlib.decompress(bytes(idat))
+    bpp = {6: 4, 2: 3, 3: 1}[ct]
+    stride = w * bpp
+    recon = bytearray(h * stride)
+    for y in range(h):
+        ftype = raw[y * (stride + 1)]
+        row = raw[y * (stride + 1) + 1 : (y + 1) * (stride + 1)]
+        off = y * stride
+        prev = (y - 1) * stride
+        for x in range(stride):
+            v = row[x]
+            a = recon[off + x - bpp] if x >= bpp else 0
+            b = recon[prev + x] if y > 0 else 0
+            c = recon[prev + x - bpp] if (y > 0 and x >= bpp) else 0
+            if ftype == 1:
+                v = (v + a) & 255
+            elif ftype == 2:
+                v = (v + b) & 255
+            elif ftype == 3:
+                v = (v + ((a + b) >> 1)) & 255
+            elif ftype == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                v = (v + pr) & 255
+            recon[off + x] = v
+    return w, h, ct, palette, trns, recon
+
+
+def sample_amap_tile_traffic(leg_sample_points: dict[str, list[tuple[float, float]]]) -> dict[str, dict]:
+    """Sample live Amap traffic tiles (tm.amap.com) to compute green/yellow/red traffic ratios per leg."""
+    z = 11
+    ts = int(time.time() * 1000)
+    needed_tiles = set()
+    for pts in leg_sample_points.values():
+        for lat, lon in pts:
+            tx, ty, _, _ = _deg2tile_px(lat, lon, z)
+            needed_tiles.add((tx, ty))
+
+    def fetch_tile(coords):
+        tx, ty = coords
+        url = f"https://tm.amap.com/trafficengine/mapabc/traffictile?v=1.0&t=1&x={tx}&y={ty}&z={z}&_={ts}"
+        try:
+            raw = http_request(url, timeout=12)
+            return coords, _decode_png(raw)
+        except Exception as exc:
+            print(f"[amap-tile] failed ({tx},{ty}): {exc}")
+            return coords, None
+
+    tile_cache = {}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for coords, decoded in pool.map(fetch_tile, needed_tiles):
+            if decoded:
+                tile_cache[coords] = decoded
+
+    results = {}
+    for leg_id, pts in leg_sample_points.items():
+        g = y_cnt = r_cnt = 0
+        for lat, lon in pts:
+            tx, ty, px, py = _deg2tile_px(lat, lon, z)
+            decoded = tile_cache.get((tx, ty))
+            if not decoded:
+                continue
+            w, h, ct, pal, trns, recon = decoded
+            bpp = {6: 4, 2: 3, 3: 1}[ct]
+            for yy in range(max(0, py - 24), min(h, py + 24)):
+                for xx in range(max(0, px - 24), min(w, px + 24)):
+                    i = (yy * w + xx) * bpp
+                    if ct == 6:
+                        R, G, B, A = recon[i], recon[i + 1], recon[i + 2], recon[i + 3]
+                    elif ct == 3:
+                        idx = recon[i]
+                        R, G, B = pal[idx]
+                        A = trns[idx] if idx < len(trns) else 255
+                    else:
+                        R, G, B, A = recon[i], recon[i + 1], recon[i + 2], 255
+                    if A < 128:
+                        continue
+                    if G > 120 and R < 110 and B < 90:
+                        g += 1
+                    elif R > 180 and G > 130 and B < 90:
+                        y_cnt += 1
+                    elif R > 120 and G < 90 and B < 90:
+                        r_cnt += 1
+
+        tot = g + y_cnt + r_cnt
+        if tot < 30:
+            results[leg_id] = None
+            continue
+
+        green_pct = round(g * 100.0 / tot, 1)
+        yellow_pct = round(y_cnt * 100.0 / tot, 1)
+        red_pct = round(r_cnt * 100.0 / tot, 1)
+        non_green = yellow_pct + red_pct
+
+        if red_pct >= 10.0 or non_green >= 30.0:
+            severity, label = "heavy", "局部擁堵"
+        elif red_pct >= 4.0 or non_green >= 16.0:
+            severity, label = "busy", "部分緩行"
+        elif red_pct >= 1.5 or non_green >= 7.0:
+            severity, label = "moderate", "輕微緩行"
+        else:
+            severity, label = "normal", "暢通"
+
+        results[leg_id] = {
+            "severity": severity,
+            "status_label": label,
+            "green_pct": green_pct,
+            "yellow_pct": yellow_pct,
+            "red_pct": red_pct,
+            "source": "amap_traffic_tile",
+        }
+    return results
 
 
 def query_amap_driving(
@@ -592,7 +730,7 @@ def query_amap_driving(
 
 
 def build_trip_route(now_dt: datetime) -> dict:
-    """Build the Qingyuan Chimelong route monitor payload (+ live Amap metrics if AMAP_API_KEY is set)."""
+    """Build the Qingyuan Chimelong route monitor payload with live Amap traffic status."""
     stops = TRIP_STOPS
     s_origin, s_zh, s_fs, s_hh, s_hf, s_dest = stops
 
@@ -606,6 +744,7 @@ def build_trip_route(now_dt: datetime) -> dict:
             "baseline_min": 27,
             "from": {"name": s_origin["name"], "lat": s_origin["lat"], "lon": s_origin["lon"]},
             "to": HK_PORT_COORD,
+            "samples": [(22.359, 114.112), (22.345, 114.060), (22.320, 114.000), (22.316, 113.951)],
         },
         {
             "id": "zh_to_foshan",
@@ -616,6 +755,7 @@ def build_trip_route(now_dt: datetime) -> dict:
             "baseline_min": 82,
             "from": {"name": s_zh["name"], "lat": s_zh["lat"], "lon": s_zh["lon"]},
             "to": {"name": s_fs["name"], "lat": s_fs["lat"], "lon": s_fs["lon"]},
+            "samples": [(22.205, 113.581), (22.350, 113.530), (22.520, 113.430), (22.680, 113.300), (22.842, 113.165)],
         },
         {
             "id": "foshan_to_henghe",
@@ -626,6 +766,7 @@ def build_trip_route(now_dt: datetime) -> dict:
             "baseline_min": 84,
             "from": {"name": s_fs["name"], "lat": s_fs["lat"], "lon": s_fs["lon"]},
             "to": {"name": s_hh["name"], "lat": s_hh["lat"], "lon": s_hh["lon"]},
+            "samples": [(22.842, 113.165), (23.020, 113.160), (23.220, 113.150), (23.420, 113.100), (23.619, 113.043)],
         },
         {
             "id": "henghe_to_hongfu",
@@ -636,6 +777,7 @@ def build_trip_route(now_dt: datetime) -> dict:
             "baseline_min": 10,
             "from": {"name": s_hh["name"], "lat": s_hh["lat"], "lon": s_hh["lon"]},
             "to": {"name": s_hf["name"], "lat": s_hf["lat"], "lon": s_hf["lon"]},
+            "samples": [(23.619, 113.043), (23.638, 113.046), (23.656, 113.050)],
         },
         {
             "id": "hongfu_to_chimelong",
@@ -646,14 +788,22 @@ def build_trip_route(now_dt: datetime) -> dict:
             "baseline_min": 31,
             "from": {"name": s_hf["name"], "lat": s_hf["lat"], "lon": s_hf["lon"]},
             "to": {"name": s_dest["name"], "lat": s_dest["lat"], "lon": s_dest["lon"]},
+            "samples": [(23.656, 113.050), (23.620, 113.105), (23.582, 113.159)],
         },
     ]
 
     api_key = os.environ.get("AMAP_API_KEY", "").strip()
     amap_live = {"enabled": False, "error": None, "total": None}
 
+    # Always sample live Amap traffic tiles (no API key needed)
+    tile_traffic_map = sample_amap_tile_traffic({leg["id"]: leg["samples"] for leg in leg_defs})
+
+    sev_rank = {"unknown": 0, "normal": 1, "moderate": 2, "busy": 3, "heavy": 4}
+    worst_sev = "normal"
+
     legs = []
     for leg in leg_defs:
+        tile_tr = tile_traffic_map.get(leg["id"])
         leg_out = {
             "id": leg["id"],
             "badge": leg["badge"],
@@ -669,6 +819,7 @@ def build_trip_route(now_dt: datetime) -> dict:
                 leg["to"]["lat"],
                 leg["to"]["lon"],
             ),
+            "tile_traffic": tile_tr,
             "live": None,
         }
         if api_key:
@@ -680,6 +831,10 @@ def build_trip_route(now_dt: datetime) -> dict:
                 )
             except Exception as exc:
                 print(f"[amap] leg {leg['id']} failed: {exc}")
+
+        eff_sev = (leg_out["live"] or tile_tr or {}).get("severity", "unknown")
+        if sev_rank.get(eff_sev, 0) > sev_rank.get(worst_sev, 0):
+            worst_sev = eff_sev
         legs.append(leg_out)
 
     if api_key:
@@ -697,10 +852,21 @@ def build_trip_route(now_dt: datetime) -> dict:
             print(f"[amap] total route query failed: {exc}")
             amap_live = {"enabled": False, "error": str(exc), "total": None}
 
+    overall_label_map = {
+        "normal": "全線暢通",
+        "moderate": "大致暢通（局部輕微緩行）",
+        "busy": "部分路段緩行",
+        "heavy": "注意局部擁堵",
+    }
+
     return {
         "name": "灝景灣 → 港珠澳大橋 → 清遠長隆",
-        "subtitle": "途經港珠澳大橋珠海口岸 · 佛山東服務區 · 橫荷服務區 · 鴻福漁港",
+        "subtitle": "途經珠海口岸 · 佛山東服務區 · 橫荷服務區 · 鴻福漁港",
         "share_url": TRIP_SHARE_URL,
+        "overall_severity": worst_sev,
+        "overall_label": overall_label_map.get(worst_sev, "暢通"),
+        "baseline_total_km": 308,
+        "baseline_total_min": 270,
         "stops": stops,
         "legs": legs,
         "hk_cctv": build_route_hk_cctv(),
