@@ -9,7 +9,11 @@
     imgStamp: Date.now(),
     lightboxCam: null,
     loading: false,
+    mapFocus: "all",
   };
+
+  let trafficMap = null;
+  let trafficLayer = null;
 
   const els = {
     content: document.getElementById("content"),
@@ -433,7 +437,7 @@
     const tipHtml = amapLive.enabled
       ? ""
       : `<div class="amap-api-tip">
-          提示：點擊每段「查看高德實時路況 ↗」可直接於高德地圖查看紅／黃／綠即時塞車情況（避免跨站內嵌驗證彈窗）。如欲於本頁自動每 5 分鐘顯示高德實時車程與擁堵路段，只需於 GitHub Repo 的 Secrets 新增免費個人 <code>AMAP_API_KEY</code> 即可自動啟用。
+          進階提示：上方地圖已即時顯示高德紅／黃／綠實時路況圖層（免登入、無驗證碼）；如欲同時在下方 5 張卡片自動每 5 分鐘顯示實時車程分鐘、路費與塞車路名，只需於 GitHub Repo 的 Secrets 新增免費個人 <code>AMAP_API_KEY</code> 即可自動啟用。
         </div>`;
 
     return `
@@ -465,9 +469,33 @@
 
       <section class="section-block">
         <div class="section-header">
-          <h2>2. 全程 5 段高速路況與高德實時捷徑</h2>
+          <h2>2. 高德實時路況地圖（免登入 · 即時顯示高速紅／黃／綠路況）</h2>
           <a class="section-link" href="${esc(trip.share_url)}" target="_blank" rel="noopener noreferrer">完整 6 站高德導航 ↗</a>
         </div>
+
+        <div class="traffic-map-card">
+          <div class="traffic-map-bar">
+            <div class="map-focus-group" id="map-focus-group">
+              <button type="button" class="map-focus-btn ${state.mapFocus === "all" ? "active" : ""}" data-focus="all">全程總覽</button>
+              <button type="button" class="map-focus-btn ${state.mapFocus === "hzmb" ? "active" : ""}" data-focus="hzmb">香港 &amp; 港珠澳大橋</button>
+              <button type="button" class="map-focus-btn ${state.mapFocus === "zh_fs" ? "active" : ""}" data-focus="zh_fs">珠佛高速段</button>
+              <button type="button" class="map-focus-btn ${state.mapFocus === "fs_hh" ? "active" : ""}" data-focus="fs_hh">廣清高速段</button>
+              <button type="button" class="map-focus-btn ${state.mapFocus === "qy" ? "active" : ""}" data-focus="qy">清遠 &amp; 長隆段</button>
+            </div>
+            <button type="button" id="refresh-traffic-layer-btn" class="refresh-btn">刷新路況圖層</button>
+          </div>
+          <div id="amap-traffic-map" class="traffic-map-canvas" aria-label="高德實時路況地圖"></div>
+          <div class="traffic-map-foot">
+            <div class="traffic-legend">
+              <span class="legend-item"><i class="legend-swatch swatch-green"></i>暢通</span>
+              <span class="legend-item"><i class="legend-swatch swatch-yellow"></i>緩行</span>
+              <span class="legend-item"><i class="legend-swatch swatch-red"></i>擁堵</span>
+              <span class="legend-item"><i class="legend-swatch swatch-darkred"></i>嚴重擁堵</span>
+            </div>
+            <span id="traffic-layer-updated">高德實時路況圖層已載入</span>
+          </div>
+        </div>
+
         <div class="leg-grid">${legCardsHtml}</div>
         ${tipHtml}
       </section>
@@ -478,6 +506,135 @@
         "3. 香港出發沿途實時 CCTV（灝景灣 → 青嶼幹線 → 北大嶼山公路 → 港珠澳香港口岸）"
       )}
     `;
+  }
+
+  function destroyTrafficMap() {
+    if (trafficMap) {
+      trafficMap.remove();
+      trafficMap = null;
+      trafficLayer = null;
+    }
+  }
+
+  function buildTrafficTileUrl(ts) {
+    return `https://tm.amap.com/trafficengine/mapabc/traffictile?v=1.0&t=1&x={x}&y={y}&z={z}&_=${ts}`;
+  }
+
+  function mountAmapTrafficMap(trip) {
+    destroyTrafficMap();
+    const el = document.getElementById("amap-traffic-map");
+    if (!el || typeof window.L === "undefined") return;
+
+    const L = window.L;
+    const stops = trip?.stops || [];
+    trafficMap = L.map(el, {
+      zoomControl: true,
+      attributionControl: true,
+      minZoom: 8,
+      maxZoom: 16,
+    });
+
+    // Amap GCJ-02 HiDPI road base layer
+    L.tileLayer(
+      "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}",
+      {
+        subdomains: ["1", "2", "3", "4"],
+        maxZoom: 16,
+        attribution: "地圖及實時路況 © 高德地圖",
+      }
+    ).addTo(trafficMap);
+
+    // Amap live traffic overlay (green/yellow/red/dark-red)
+    trafficLayer = L.tileLayer(buildTrafficTileUrl(state.imgStamp), {
+      maxZoom: 16,
+      opacity: 0.92,
+      zIndex: 10,
+    }).addTo(trafficMap);
+
+    // Subtle route guide polyline (dashed so it never hides traffic colors)
+    const latlngs = stops.map((s) => [s.lat, s.lon]);
+    if (latlngs.length >= 2) {
+      L.polyline(latlngs, {
+        color: "#0284c7",
+        weight: 2.5,
+        opacity: 0.55,
+        dashArray: "6 8",
+        interactive: false,
+      }).addTo(trafficMap);
+    }
+
+    // Numbered markers for all 6 stops
+    const pinLabels = ["起", "1", "2", "3", "4", "終"];
+    stops.forEach((s, idx) => {
+      const cls = idx === 0 ? "is-origin" : idx === stops.length - 1 ? "is-dest" : "";
+      const icon = L.divIcon({
+        className: "",
+        html: `<div class="amap-stop-pin ${cls}">${pinLabels[idx] || idx}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+      });
+      L.marker([s.lat, s.lon], { icon })
+        .bindPopup(`<strong>${esc(s.role)}：${esc(s.name)}</strong><br>${esc(s.region || "")}`)
+        .addTo(trafficMap);
+    });
+
+    const focusBoundsMap = {
+      all: latlngs,
+      hzmb: stops.slice(0, 2).map((s) => [s.lat, s.lon]),
+      zh_fs: stops.slice(1, 3).map((s) => [s.lat, s.lon]),
+      fs_hh: stops.slice(2, 4).map((s) => [s.lat, s.lon]),
+      qy: stops.slice(3, 6).map((s) => [s.lat, s.lon]),
+    };
+
+    function applyFocus(focusKey) {
+      const pts = focusBoundsMap[focusKey] || latlngs;
+      if (pts.length >= 2) {
+        trafficMap.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 13 });
+      }
+    }
+
+    applyFocus(state.mapFocus);
+
+    const focusBtns = document.querySelectorAll(".map-focus-btn");
+    focusBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.mapFocus = btn.dataset.focus;
+        focusBtns.forEach((b) => b.classList.toggle("active", b.dataset.focus === state.mapFocus));
+        applyFocus(state.mapFocus);
+      });
+    });
+
+    const refreshLayerBtn = document.getElementById("refresh-traffic-layer-btn");
+    const updatedLabel = document.getElementById("traffic-layer-updated");
+    if (refreshLayerBtn) {
+      refreshLayerBtn.addEventListener("click", () => {
+        const now = Date.now();
+        if (trafficLayer) {
+          trafficLayer.setUrl(buildTrafficTileUrl(now));
+        }
+        if (updatedLabel) {
+          const t = new Date().toLocaleTimeString("zh-HK", { hour12: false, timeZone: "Asia/Hong_Kong" });
+          updatedLabel.textContent = `路況圖層已刷新（${t} HKT）`;
+        }
+      });
+    }
+  }
+
+  function refreshLiveAssetsInPlace() {
+    const imgs = els.content.querySelectorAll("img[data-live-url]");
+    imgs.forEach((img) => {
+      img.dataset.usedFallback = "0";
+      img.dataset.retries = "0";
+      img.src = withCacheBust(img.dataset.liveUrl, state.imgStamp);
+    });
+    if (trafficLayer) {
+      trafficLayer.setUrl(buildTrafficTileUrl(state.imgStamp));
+      const updatedLabel = document.getElementById("traffic-layer-updated");
+      if (updatedLabel) {
+        const t = new Date().toLocaleTimeString("zh-HK", { hour12: false, timeZone: "Asia/Hong_Kong" });
+        updatedLabel.textContent = `路況圖層已自動刷新（${t} HKT）`;
+      }
+    }
   }
 
   function bindImageHandlers() {
@@ -550,6 +707,8 @@
     const data = state.data;
     if (!data) return;
 
+    destroyTrafficMap();
+
     els.updatedAt.textContent = data.updated_at ? `${data.updated_at} HKT` : "--";
     els.updatedAgo.textContent = formatAgo(data.updated_ts);
     els.sbUpdatedAt.textContent = data.hk_sb?.updated_at ? data.hk_sb.updated_at : "--";
@@ -562,6 +721,7 @@
       els.content.innerHTML = renderSouthbound(data);
     } else if (state.direction === "trip") {
       els.content.innerHTML = renderTrip(data);
+      mountAmapTrafficMap(data.trip_route);
     } else if (state.direction === "all") {
       els.content.innerHTML = renderAll(data);
     } else {
@@ -593,11 +753,22 @@
     state.imgStamp = Date.now();
     state.countdown = REFRESH_INTERVAL_SEC;
 
+    const prevUpdatedTs = state.data?.updated_ts;
+
     try {
       const res = await fetch(`data.json?t=${state.imgStamp}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      state.data = await res.json();
-      render();
+      const nextData = await res.json();
+      const hadData = Boolean(state.data);
+      state.data = nextData;
+
+      // Preserve user's map zoom/pan on background ticks if data.json hasn't changed
+      if (hadData && !manual && state.direction === "trip" && nextData.updated_ts === prevUpdatedTs && trafficMap) {
+        els.updatedAgo.textContent = formatAgo(nextData.updated_ts);
+        refreshLiveAssetsInPlace();
+      } else {
+        render();
+      }
     } catch (err) {
       if (!state.data) {
         els.content.innerHTML = `
